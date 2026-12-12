@@ -105,7 +105,7 @@
         "Node name for S&R": "WiroLLM"
       },
       "widgets_values": [
-        "openai/gpt-5-nano",
+        "openai/gpt-6-luna",
         "Write one short image prompt for a cozy reading nook with a sleeping cat. Reply with the prompt only.",
         "",
         0,
@@ -113,7 +113,7 @@
         false
       ],
       "widgets_values_named": {
-        "model": "openai/gpt-5-nano",
+        "model": "openai/gpt-6-luna",
         "prompt": "Write one short image prompt for a cozy reading nook with a sleeping cat. Reply with the prompt only.",
         "system_instructions": "",
         "max_tokens": 0,
@@ -130,7 +130,7 @@
       ],
       "size": [
         219.142578125,
-        392
+        440
       ],
       "flags": {},
       "order": 1,
@@ -189,6 +189,24 @@
           "link": null
         },
         {
+          "localized_name": "samples",
+          "name": "model.samples",
+          "type": "INT",
+          "widget": {
+            "name": "model.samples"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "complexity",
+          "name": "model.complexity",
+          "type": "COMBO",
+          "widget": {
+            "name": "model.complexity"
+          },
+          "link": null
+        },
+        {
           "localized_name": "background",
           "name": "model.background",
           "type": "COMBO",
@@ -216,15 +234,6 @@
           "link": null
         },
         {
-          "localized_name": "samples",
-          "name": "model.samples",
-          "type": "INT",
-          "widget": {
-            "name": "model.samples"
-          },
-          "link": null
-        },
-        {
           "localized_name": "moderation",
           "name": "model.moderation",
           "type": "COMBO",
@@ -243,6 +252,13 @@
         {
           "localized_name": "input_image_mask",
           "name": "model.input_image_mask",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "input_image_markup",
+          "name": "model.input_image_markup",
           "shape": 7,
           "type": "IMAGE",
           "link": null
@@ -288,28 +304,30 @@
       },
       "widgets_values": [
         "",
-        "openai/gpt-image-2",
+        "openai/gpt-image-2-6-sunburst",
         "1k",
         "3:2",
         "low",
+        1,
+        "high",
         "auto",
         "png",
         100,
-        1,
         "low",
         1800,
         false
       ],
       "widgets_values_named": {
         "prompt": "",
-        "model": "openai/gpt-image-2",
+        "model": "openai/gpt-image-2-6-sunburst",
         "model.resolution": "1k",
         "model.ratio": "3:2",
         "model.quality": "low",
+        "model.samples": 1,
+        "model.complexity": "high",
         "model.background": "auto",
         "model.output_format": "png",
         "model.output_compression": 100,
-        "model.samples": 1,
         "model.moderation": "low",
         "timeout": 1800,
         "force_rerun": false
@@ -416,7 +434,7 @@
         "Node name for S&R": "WiroLLM"
       },
       "widgets_values": [
-        "openai/gpt-5-nano",
+        "openai/gpt-6-luna",
         "Describe this picture in one sentence.",
         "You write plain, short captions.",
         0,
@@ -424,7 +442,7 @@
         false
       ],
       "widgets_values_named": {
-        "model": "openai/gpt-5-nano",
+        "model": "openai/gpt-6-luna",
         "prompt": "Describe this picture in one sentence.",
         "system_instructions": "You write plain, short captions.",
         "max_tokens": 0,

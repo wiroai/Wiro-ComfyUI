@@ -4,7 +4,7 @@
 
 # Wiro AI Nodes for ComfyUI
 
-Run Wiro AI image, video, audio, 3D and LLM models inside ComfyUI: category nodes with model menus filled from the Wiro AI catalog of 1,000+ models, an LLM node, workflow runs, and ready nodes for Nano Banana Pro, GPT Image 2, Seedream 4.5, Veo 3.1, Kling 3, Seedance and ElevenLabs.
+Run Wiro AI image, video, audio, 3D and LLM models inside ComfyUI: category nodes with model menus filled from the Wiro AI catalog of 1,000+ models, an LLM node, workflow runs, and ready nodes for Nano Banana Pro, GPT Image 2.6 Sunburst, Seedream 4.5, Veo 3.1, Kling 3, Seedance and ElevenLabs.
 
 [![ComfyUI custom nodes](https://img.shields.io/badge/ComfyUI-custom%20nodes-111111?style=for-the-badge&color=111111)](https://www.comfy.org/) [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-111111?style=for-the-badge&color=111111)](#install) [![Tests](https://img.shields.io/github/actions/workflow/status/wiroai/Wiro-ComfyUI/tests.yml?branch=main&style=for-the-badge&color=111111&label=tests)](https://github.com/wiroai/Wiro-ComfyUI/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-111111?style=for-the-badge&color=111111)](./LICENSE)
 
@@ -54,7 +54,7 @@ The menus list every model of that category in the catalog: the node's default m
 | **Wiro API Key** | | API key and optional secret | wiro_auth |
 | **Wiro Nano Banana Pro** | [google/nano-banana-pro](https://wiro.ai/models/google/nano-banana-pro) | prompt, up to 14 reference images | images, urls |
 | **Wiro Nano Banana 2** | [google/nano-banana-2](https://wiro.ai/models/google/nano-banana-2) | prompt, up to 14 reference images | images, urls |
-| **Wiro GPT Image 2** | [openai/gpt-image-2](https://wiro.ai/models/openai/gpt-image-2) | prompt, up to 16 input images, mask | images, urls |
+| **Wiro GPT Image 2.6 Sunburst** | [openai/gpt-image-2-6-sunburst](https://wiro.ai/models/openai/gpt-image-2-6-sunburst) | prompt, up to 16 input images, mask, markup image | images, urls |
 | **Wiro Seedream 4.5** | [bytedance/seedream-v4-5](https://wiro.ai/models/bytedance/seedream-v4-5) | prompt, up to 14 reference images | images, urls |
 | **Wiro Veo 3.1** | [google/veo3-1](https://wiro.ai/models/google/veo3-1) | prompt, first frame, last frame, reference images | video, urls |
 | **Wiro Kling 3** | [klingai/kling-v3](https://wiro.ai/models/klingai/kling-v3) | prompt, first frame, last frame | video, urls |
@@ -64,6 +64,8 @@ The menus list every model of that category in the catalog: the node's default m
 | **Wiro ElevenLabs Speech to Text** | [elevenlabs/speech-to-text](https://wiro.ai/models/elevenlabs/speech-to-text) | audio | text, urls |
 
 The model nodes show each model's own settings (resolution, ratio, duration, voice and so on) as widgets, with the defaults and choices from its Wiro AI model page. All nodes live under **Wiro AI** in the node library; search for "Wiro".
+
+The **Wiro GPT Image 2** node (`openai/gpt-image-2`) is deprecated: OpenAI shuts GPT Image 2 down on February 10, 2027. Workflows saved with it still open and run until then, but the node no longer shows up in the node search. Use **Wiro GPT Image 2.6 Sunburst** instead.
 
 ## Prices on the node
 
@@ -118,9 +120,9 @@ The `example_workflows` folder has eleven workflows. They also show up in ComfyU
 | [wiro_image_to_3d.json](example_workflows/wiro_image_to_3d.json) | Wiro Text to Image draws a teapot and Wiro 3D turns it into a GLB, shown in Preview 3D (Advanced); scroll in the viewer to zoom in |
 | [wiro_llm.json](example_workflows/wiro_llm.json) | Wiro LLM writes an image prompt, Wiro Text to Image draws it, a second Wiro LLM describes the picture |
 | [wiro_run_workflow.json](example_workflows/wiro_run_workflow.json) | Wiro Run Workflow runs one of your Wiro AI workflows on a generated image; put your workflow's slug in the node |
-| [wiro_text_to_image.json](example_workflows/wiro_text_to_image.json) | Wiro API Key and Wiro GPT Image 2, saved with Save Image |
+| [wiro_text_to_image.json](example_workflows/wiro_text_to_image.json) | Wiro API Key and Wiro GPT Image 2.6 Sunburst, saved with Save Image |
 | [wiro_run_model_llm_to_image.json](example_workflows/wiro_run_model_llm_to_image.json) | One Wiro Run Model asks an LLM for an image prompt, a second one turns that prompt into an image |
-| [wiro_image_to_video.json](example_workflows/wiro_image_to_video.json) | Wiro GPT Image 2 makes a still, Wiro Seedance 1 Pro Fast animates it, Save Video keeps the clip |
+| [wiro_image_to_video.json](example_workflows/wiro_image_to_video.json) | Wiro GPT Image 2.6 Sunburst makes a still, Wiro Seedance 1 Pro Fast animates it, Save Video keeps the clip |
 | [wiro_speech_and_transcript.json](example_workflows/wiro_speech_and_transcript.json) | Wiro Eleven v4 reads a line aloud, Wiro ElevenLabs Speech to Text writes it back as text |
 
 ![Image to video, video upscale and text to video](docs/screenshots/video_nodes.png)

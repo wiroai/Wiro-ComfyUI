@@ -24,7 +24,7 @@ from .payload import parse_parameters
 from .results import OutputFile, TaskResult
 
 LLM_BASE = "https://llm.wiro.ai/v1"
-DEFAULT_LLM = "openai/gpt-5-nano"
+DEFAULT_LLM = "openai/gpt-6-luna"
 AUTH_INPUT = (
     "WIRO_AUTH",
     {"tooltip": "Optional. Connect a Wiro API Key node. Without it the WIRO_API_KEY environment variable is used."},

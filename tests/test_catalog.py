@@ -3,7 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from wiro_comfyui import catalog, roles
+from wiro_comfyui import catalog, extra_nodes, roles
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -77,11 +77,11 @@ def test_gpu_priced_model_and_realtime_skip():
 
 def test_compact_llm_model():
     model = catalog.compact_llm_model({
-        "id": "openai/gpt-5-nano", "display_name": "(Wiro) GPT 5 Nano",
+        "id": "openai/gpt-6-luna", "display_name": "(Wiro) GPT 6 Luna",
         "capabilities": {"endpoints": ["chat", "responses"], "input_modalities": ["text", "image"]},
         "pricing": {"prompt": "0.00000005", "completion": "0.0000004"}, "max_tokens": 128000,
     })
-    assert model == {"id": "openai/gpt-5-nano", "name": "(Wiro) GPT 5 Nano", "image": True,
+    assert model == {"id": "openai/gpt-6-luna", "name": "(Wiro) GPT 6 Luna", "image": True,
                      "endpoints": ["chat", "responses"], "prompt": 5e-08, "completion": 4e-07, "max_tokens": 128000}
 
 
@@ -102,7 +102,8 @@ def test_snapshot_ships_with_the_pack():
         assert picked, spec["node"]
         assert picked[0][0]["slug"] == spec["default"], spec["node"]
     llm = json.load(open(catalog.LLM_SNAPSHOT, encoding="utf-8"))
-    assert any(m["id"] == "openai/gpt-5-nano" for m in llm)
+    # The Wiro LLM node's default model is in the list that ships with the pack.
+    assert any(m["id"] == extra_nodes.DEFAULT_LLM for m in llm)
 
 
 def test_a_cache_saved_before_the_rename_is_not_read(monkeypatch, tmp_path):
