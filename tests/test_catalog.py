@@ -106,6 +106,19 @@ def test_snapshot_ships_with_the_pack():
     assert any(m["id"] == extra_nodes.DEFAULT_LLM for m in llm)
 
 
+# Models Wiro retires on 2026-12-14 and 2026-12-17. The shipped menus do not offer them and no node starts on one.
+RETIRED = {
+    "wiroai/flux-upscaler", "black-forest-labs/flux-1-fill-dev", "fireredteam/firered-image-edit",
+    "google/gemini-3-1-tts", "google/gemini-2-5-tts",
+}
+
+
+def test_snapshot_offers_no_retired_model():
+    models = json.load(gzip.open(catalog.SNAPSHOT, "rt", encoding="utf-8"))
+    assert not RETIRED.intersection(m["slug"] for m in models)
+    assert not RETIRED.intersection(spec["default"] for spec in roles.CATEGORY_SPECS)
+
+
 def test_a_cache_saved_before_the_rename_is_not_read(monkeypatch, tmp_path):
     # A 1.1.1 install that runs after Wiro's rename reads no file limits and saves catalog-v3.json.
     stale = [dict(catalog.compact_model(TOOL), slug="old/model")]
