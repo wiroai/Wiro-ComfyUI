@@ -32,7 +32,7 @@ CATEGORY_SPECS = [
     {
         "node": "WiroUpscaleImage", "display": "Wiro Upscale Image", "menu": "Image",
         "categories": ["upscale"], "roles": {"image": True}, "kind": "image",
-        "default": "wiroai/flux-upscaler",
+        "default": "kandinskylab/kandinsky-imagesr-2-0",
         "description": "Upscales and restores an image with the upscalers in the Wiro AI catalog.",
     },
     {
