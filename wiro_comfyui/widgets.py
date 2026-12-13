@@ -42,6 +42,16 @@ def select_choices(param: dict) -> tuple:
     return choices, default
 
 
+def multiselect_tooltip(param: dict, limit: int = 40) -> str:
+    """Tooltip for a multiselect: its note, then the values it takes."""
+    note = param.get("note") or param.get("label") or param["id"]
+    options = list(param.get("options") or [])
+    if not options:
+        return note
+    shown = ", ".join(options[:limit]) + (", ..." if len(options) > limit else "")
+    return f"{note} One or more of, comma-separated: {shown}".strip()
+
+
 def number_spec(param: dict) -> Optional[dict]:
     """INT or FLOAT widget settings for a number parameter, or None when it
     has no usable default (such parameters are left to the model)."""
@@ -87,6 +97,9 @@ def wiro_value(param: dict, value: Any):
         if param["id"] == "seed" and not value:
             return None
         return value
+    if ptype == "multiselect":
+        picks = [v.strip() for v in str(value or "").split(",") if v.strip()]
+        return ",".join(picks) if picks else None
     if isinstance(value, str) and value == "" and not param.get("required"):
         return None
     if ptype in ("json", "json-array") and isinstance(value, str):

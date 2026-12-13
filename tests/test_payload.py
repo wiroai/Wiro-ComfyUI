@@ -165,7 +165,11 @@ def test_required_defaults_from_tool():
         {"id": "background", "type": "select", "required": False, "defaultvalue": "auto"},
         {"id": "inputImage", "type": "combinefileinput", "required": True, "defaultvalue": "https://x/y.jpg"},
         {"id": "seed", "type": "number", "required": True, "defaultvalue": "abc"},
+        {"id": "voice", "type": "multiselect", "required": True, "defaultvalue": "achernar"},
+        {"id": "genre", "type": "multiselect", "required": True, "defaultvalue": ["pop", "rock"]},
+        {"id": "mood", "type": "multiselect", "required": True, "defaultvalue": []},
     ]}]}
     assert required_defaults_from_tool(tool) == {
         "resolution": "1k", "samples": 1, "scale": 1.0, "batchSize": 8.5, "diarization": "true",
+        "voice": "achernar", "genre": "pop,rock",
     }

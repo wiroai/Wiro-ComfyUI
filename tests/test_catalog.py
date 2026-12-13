@@ -36,11 +36,37 @@ def test_compact_model():
     assert model["cps"] is None and model["approx"] is None
     assert model["price"] == [{"inputs": {"quality": "low"}, "price": 0.006, "method": "per-run"}]
     params = {p["id"]: p for p in model["params"]}
-    assert set(params) == {"inputImage", "prompt", "quality", "style", "samples"}  # multiselect dropped
+    assert set(params) == {"inputImage", "prompt", "quality", "style", "samples", "tags"}
     assert params["inputImage"]["max_files"] == 16
     assert params["prompt"]["default"] == ""  # sample prompts are not kept
     assert params["style"]["type"] == "select" and params["style"]["options"] == ["a"]
     assert params["samples"]["min"] == 1 and params["samples"]["max"] == 10
+    assert params["tags"]["type"] == "multiselect" and params["tags"]["default"] == ""
+
+
+def test_multiselect_is_kept_with_its_default():
+    # Gemini 3.8 Flash TTS: a required voice, options as {value, text}, the default a string.
+    voice = catalog.compact_param({
+        "id": "voice", "type": "multiselect", "required": True, "defaultvalue": "achernar",
+        "options": [{"value": "achernar", "text": "Achernar Female"}, {"value": "achird", "text": "Achird Male"}],
+    })
+    assert voice["type"] == "multiselect" and voice["required"] is True
+    assert voice["default"] == "achernar" and voice["options"] == ["achernar", "achird"]
+    # The song and dialogue models: options as {id, name}, the default a list.
+    speakers = catalog.compact_param({
+        "id": "speakers", "type": "multiselect", "required": True, "defaultvalue": ["v2/en_speaker_9", "v2/en_speaker_1"],
+        "options": [{"id": "v2/en_speaker_1", "name": "Speaker 1"}, {"id": "v2/en_speaker_9", "name": "Speaker 9"}],
+    })
+    assert speakers["default"] == "v2/en_speaker_9,v2/en_speaker_1"
+    assert speakers["options"] == ["v2/en_speaker_1", "v2/en_speaker_9"]
+
+
+def test_snapshot_keeps_required_multiselect_settings():
+    # Before 1.2.2 the voice of Gemini 3.8 Flash TTS was dropped, so its runs were refused as missing a voice.
+    models = {m["slug"]: m for m in json.load(gzip.open(catalog.SNAPSHOT, "rt", encoding="utf-8"))}
+    params = {p["id"]: p for p in models["google/gemini-3-8-flash-tts"]["params"]}
+    assert params["voice"]["type"] == "multiselect" and params["voice"]["required"] is True
+    assert params["voice"]["default"] in params["voice"]["options"]
 
 
 def test_file_limit_comes_from_maxinputlength():

@@ -23,6 +23,11 @@ MODELS = [
         p("watermark", "checkbox", default="false"),
         p("model", "select", default="fast", options=["fast", "slow"]),
     ]},
+    {"slug": "google/gemini-3-8-flash-tts", "runs": 3, "categories": ["text-to-speech"], "price": [], "params": [
+        p("prompt", "textarea", default="", required=True),
+        p("voice", "multiselect", default="achernar", options=["achernar", "kore"], required=True),
+        p("style", "textarea", default=""),
+    ]},
     {"slug": "x/talker", "runs": 1, "categories": ["talking-head"], "price": [], "params": [
         p("inputImage", "fileinput", label="Portrait"),
         p("inputAudio", "fileinput", required=True, label="Speech"),
@@ -57,6 +62,15 @@ def test_build_request_maps_roles_and_settings():
     assert values == {"prompt": "make it night", "aspectRatio": "16:9", "watermark": "true", "model": "slow"}
     assert [u.field for u in uploads] == ["inputImage", "inputImage", "inputImageMask"]  # capped at max_files=2
     assert file_types == {"inputImage": "combinefileinput", "inputImageMask": "combinefileinput"}
+
+
+def test_build_request_sends_the_multiselect_voice():
+    model_value = {"model": "google/gemini-3-8-flash-tts", "voice": "kore, achernar", "style": ""}
+    slug, values, uploads, _, plan = category_nodes.build_request(
+        spec("WiroTextToSpeech"), model_value, {"text": "Hello there"})
+    assert [p["id"] for p in plan["settings"]] == ["voice", "style"]
+    assert values == {"prompt": "Hello there", "voice": "kore,achernar"}
+    assert uploads == []
 
 
 def test_build_request_errors():
