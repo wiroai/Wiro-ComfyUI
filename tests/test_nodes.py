@@ -20,8 +20,8 @@ def test_version_matches_pyproject():
 
 
 V1_NODES = {
-    "WiroApiKey", "WiroRunModel", "WiroNanoBananaPro", "WiroNanoBanana2", "WiroGPTImage2",
-    "WiroSeedream45", "WiroVeo31", "WiroKling3", "WiroSeedance1ProFast", "WiroElevenV4",
+    "WiroApiKey", "WiroRunModel", "WiroNanoBananaPro", "WiroNanoBanana2", "WiroGPTImage26Sunburst",
+    "WiroGPTImage2", "WiroSeedream45", "WiroVeo31", "WiroKling3", "WiroSeedance1ProFast", "WiroElevenV4",
     "WiroElevenMusic2", "WiroElevenSpeechToText", "WiroLLM", "WiroRunWorkflow",
 }
 
@@ -211,12 +211,13 @@ def test_run_model_node_rejects_bad_json(monkeypatch):
 
 def test_model_node_request(monkeypatch, fake_session, png_bytes):
     wiro = FakeWiro(fake_session, [{"name": "0.png", "contenttype": "image/png", "url": "https://cdn1.wiro.ai/x/0.png"}])
-    wiro.session.routes = {"Run/openai/gpt-image-2": {"result": True, "taskid": "77", "socketaccesstoken": "tok"},
+    wiro.session.routes = {"Run/openai/gpt-image-2-6-sunburst": {"result": True, "taskid": "77",
+                                                                 "socketaccesstoken": "tok"},
                            **wiro.session.routes}
     wiro.install(monkeypatch)
     monkeypatch.setattr(media, "download", lambda url: png_bytes)
 
-    cls = nodes.NODE_CLASS_MAPPINGS["WiroGPTImage2"]
+    cls = nodes.NODE_CLASS_MAPPINGS["WiroGPTImage26Sunburst"]
     spec = cls.INPUT_TYPES()
     widgets = {name: options.get("default") for name, (_, options) in spec["required"].items()}
     widgets["prompt"] = "a lighthouse"
@@ -232,6 +233,14 @@ def test_model_node_request(monkeypatch, fake_session, png_bytes):
     run_call = fake_run_route(wiro.session)
     assert [f[0] for f in run_call["files"]] == ["inputImage"] * 3
     assert not any(k == "inputImageUrl" for k, _ in run_call["data"])
+
+
+def test_deprecated_model_node_stays_loadable():
+    old = nodes.NODE_CLASS_MAPPINGS["WiroGPTImage2"]
+    assert old.DEPRECATED is True
+    assert old.DESCRIPTION.startswith("OpenAI shuts GPT Image 2 down on February 10, 2027.")
+    assert old.WIRO_MODEL == "openai/gpt-image-2"
+    assert not hasattr(nodes.NODE_CLASS_MAPPINGS["WiroGPTImage26Sunburst"], "DEPRECATED")
 
 
 def test_model_node_failure_is_reported(monkeypatch, fake_session):

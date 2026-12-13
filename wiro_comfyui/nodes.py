@@ -123,7 +123,7 @@ class WiroRunModel:
         return {
             "required": {
                 "model": ("STRING", {
-                    "default": "openai/gpt-image-2",
+                    "default": "openai/gpt-image-2-6-sunburst",
                     "tooltip": "Model slug as owner/project, as in wiro.ai/models/owner/project.",
                 }),
                 "prompt": ("STRING", {
@@ -377,7 +377,13 @@ def make_model_node(spec: dict):
         f"{spec['description']} Runs {model} on Wiro AI; each run is billed to your Wiro AI "
         f"account. Price and parameters: https://wiro.ai/models/{model}"
     )
+    extra = {}
+    if spec.get("deprecated"):
+        # ComfyUI hides a deprecated node from the node search and still loads it in saved workflows.
+        description = f"{spec['deprecated']} {description}"
+        extra["DEPRECATED"] = True
     return type(spec["node"], (), {
+        **extra,
         "DESCRIPTION": description,
         "CATEGORY": f"{CATEGORY}/{KIND_CATEGORY[kind]}",
         "FUNCTION": "run",

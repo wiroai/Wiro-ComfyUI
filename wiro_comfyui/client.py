@@ -121,7 +121,7 @@ def parse_model(model: str) -> tuple[str, str]:
         if len(parts) != 2:
             raise WiroError(
                 'The model must look like "owner/project", for example '
-                f'"openai/gpt-image-2". Got: "{model}"'
+                f'"openai/gpt-image-2-6-sunburst". Got: "{model}"'
             )
         owner, project = parts
     for part in (owner, project):

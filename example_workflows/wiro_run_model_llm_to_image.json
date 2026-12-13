@@ -181,7 +181,7 @@
         "Node name for S&R": "WiroRunModel"
       },
       "widgets_values": [
-        "openai/gpt-5-nano",
+        "openai/gpt-6-luna",
         "Write one short image prompt (max 20 words) for a cozy wooden cabin in a snowy forest at dusk. Reply with the prompt only.",
         "{}",
         "auto",
@@ -192,7 +192,7 @@
         false
       ],
       "widgets_values_named": {
-        "model": "openai/gpt-5-nano",
+        "model": "openai/gpt-6-luna",
         "prompt": "Write one short image prompt (max 20 words) for a cozy wooden cabin in a snowy forest at dusk. Reply with the prompt only.",
         "parameters": "{}",
         "image_field": "auto",
@@ -415,7 +415,7 @@
         "Node name for S&R": "WiroRunModel"
       },
       "widgets_values": [
-        "openai/gpt-image-2",
+        "openai/gpt-image-2-6-sunburst",
         "",
         "{\n  \"resolution\": \"1k\",\n  \"ratio\": \"3:2\",\n  \"quality\": \"low\"\n}",
         "auto",
@@ -426,7 +426,7 @@
         false
       ],
       "widgets_values_named": {
-        "model": "openai/gpt-image-2",
+        "model": "openai/gpt-image-2-6-sunburst",
         "prompt": "",
         "parameters": "{\n  \"resolution\": \"1k\",\n  \"ratio\": \"3:2\",\n  \"quality\": \"low\"\n}",
         "image_field": "auto",

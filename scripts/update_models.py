@@ -33,8 +33,9 @@ MODELS = [
         "14 reference images, from 512 px to 4K.",
     ),
     (
-        "WiroGPTImage2", "Wiro GPT Image 2", "openai/gpt-image-2", "image", [],
-        "OpenAI GPT Image 2: generates images, or edits up to 16 input images, with an optional mask.",
+        "WiroGPTImage26Sunburst", "Wiro GPT Image 2.6 Sunburst", "openai/gpt-image-2-6-sunburst", "image", [],
+        "OpenAI GPT Image 2.6 Sunburst: generates images, or edits up to 16 input images, with an "
+        "optional mask.",
     ),
     (
         "WiroSeedream45", "Wiro Seedream 4.5", "bytedance/seedream-v4-5", "image", [],
@@ -71,7 +72,20 @@ MODELS = [
         ["inputAudioUrl"],
         "ElevenLabs Scribe: transcribes speech to punctuated text and detects the language.",
     ),
+    # Kept so saved workflows still load; hidden from the node search (see DEPRECATED).
+    (
+        "WiroGPTImage2", "Wiro GPT Image 2", "openai/gpt-image-2", "image", [],
+        "OpenAI GPT Image 2: generates images, or edits up to 16 input images, with an optional mask.",
+    ),
 ]
+
+# node class -> note shown on the node. ComfyUI hides deprecated nodes from the
+# node search but still loads them in saved workflows. Drop a node from MODELS
+# once its model is gone from Wiro AI.
+DEPRECATED = {
+    "WiroGPTImage2": "OpenAI shuts GPT Image 2 down on February 10, 2027. Use Wiro GPT Image 2.6 "
+                     "Sunburst for new workflows.",
+}
 
 KEEP_TYPES = {
     "text", "textarea", "select", "number", "float", "range", "checkbox",
@@ -146,6 +160,7 @@ def main() -> int:
             "model": model,
             "kind": kind,
             "description": description,
+            **({"deprecated": DEPRECATED[node]} if node in DEPRECATED else {}),
             "parameters": parameters(tool, excluded),
         })
         print(f"{model}: {len(models[-1]['parameters'])} parameters")

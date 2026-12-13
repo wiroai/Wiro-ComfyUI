@@ -6,14 +6,14 @@
   "nodes": [
     {
       "id": 1,
-      "type": "WiroGPTImage2",
+      "type": "WiroGPTImage26Sunburst",
       "pos": [
         40,
         80
       ],
       "size": [
         400,
-        368
+        416
       ],
       "flags": {},
       "order": 0,
@@ -29,6 +29,13 @@
         {
           "localized_name": "mask image (edit)",
           "name": "inputImageMask",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "markup image (edit)",
+          "name": "inputImageMarkup",
           "shape": 7,
           "type": "IMAGE",
           "link": null
@@ -77,6 +84,24 @@
           "link": null
         },
         {
+          "localized_name": "number of images",
+          "name": "samples",
+          "type": "INT",
+          "widget": {
+            "name": "samples"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "complexity",
+          "name": "complexity",
+          "type": "COMBO",
+          "widget": {
+            "name": "complexity"
+          },
+          "link": null
+        },
+        {
           "localized_name": "background",
           "name": "background",
           "type": "COMBO",
@@ -100,15 +125,6 @@
           "type": "INT",
           "widget": {
             "name": "outputCompression"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "number of images",
-          "name": "samples",
-          "type": "INT",
-          "widget": {
-            "name": "samples"
           },
           "link": null
         },
@@ -160,17 +176,18 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "WiroGPTImage2"
+        "Node name for S&R": "WiroGPTImage26Sunburst"
       },
       "widgets_values": [
         "A small red fox sitting in fresh snow at sunrise, soft watercolor illustration",
         "1k",
         "1:1",
         "low",
+        1,
+        "high",
         "auto",
         "png",
         100,
-        1,
         "low",
         1800,
         false
@@ -180,10 +197,11 @@
         "resolution": "1k",
         "ratio": "1:1",
         "quality": "low",
+        "samples": 1,
+        "complexity": "high",
         "background": "auto",
         "outputFormat": "png",
         "outputCompression": 100,
-        "samples": 1,
         "moderation": "low",
         "timeout": 1800,
         "force_rerun": false

@@ -47,8 +47,9 @@ def test_call_llm_auth_and_errors():
 
 
 def test_llm_node(monkeypatch):
-    catalog.set_for_tests([], [{"id": "openai/gpt-5-nano", "image": False}, {"id": "google/gemini", "image": True}])
-    assert extra_nodes.llm_choices()[0] == "openai/gpt-5-nano"
+    catalog.set_for_tests([], [{"id": "google/gemini", "image": True}, {"id": "openai/gpt-6-luna", "image": False}])
+    assert extra_nodes.DEFAULT_LLM == "openai/gpt-6-luna"
+    assert extra_nodes.llm_choices() == ["openai/gpt-6-luna", "google/gemini"]
     seen = {}
 
     def fake_call(credentials, payload, **kwargs):
@@ -56,14 +57,14 @@ def test_llm_node(monkeypatch):
         return {"id": "chatcmpl-1", "choices": [{"message": {"content": "A red fox."}}], "usage": {"cost": 0.00012}}
 
     monkeypatch.setattr(extra_nodes, "call_llm", fake_call)
-    out = extra_nodes.WiroLLM().run("openai/gpt-5-nano", "Describe a fox", "One sentence.",
+    out = extra_nodes.WiroLLM().run("openai/gpt-6-luna", "Describe a fox", "One sentence.",
                                     wiro_auth=WiroCredentials(KEY), max_tokens=64, temperature=0.2)
     assert out["result"] == ("A red fox.",)
     assert out["ui"] == {"wiro_task": ["chatcmpl-1"], "wiro_cost": ["0.000120"]}
     assert seen["max_tokens"] == 64 and seen["temperature"] == 0.2
     assert seen["messages"][0]["role"] == "system"
     with pytest.raises(WiroError, match="does not read images"):
-        extra_nodes.WiroLLM().run("openai/gpt-5-nano", "x", image=torch.rand(1, 2, 2, 3), wiro_auth=WiroCredentials(KEY))
+        extra_nodes.WiroLLM().run("openai/gpt-6-luna", "x", image=torch.rand(1, 2, 2, 3), wiro_auth=WiroCredentials(KEY))
     catalog.set_for_tests([], [])
 
 

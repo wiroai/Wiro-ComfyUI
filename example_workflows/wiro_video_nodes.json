@@ -13,7 +13,7 @@
       ],
       "size": [
         219.142578125,
-        392
+        440
       ],
       "flags": {},
       "order": 0,
@@ -72,6 +72,24 @@
           "link": null
         },
         {
+          "localized_name": "samples",
+          "name": "model.samples",
+          "type": "INT",
+          "widget": {
+            "name": "model.samples"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "complexity",
+          "name": "model.complexity",
+          "type": "COMBO",
+          "widget": {
+            "name": "model.complexity"
+          },
+          "link": null
+        },
+        {
           "localized_name": "background",
           "name": "model.background",
           "type": "COMBO",
@@ -99,15 +117,6 @@
           "link": null
         },
         {
-          "localized_name": "samples",
-          "name": "model.samples",
-          "type": "INT",
-          "widget": {
-            "name": "model.samples"
-          },
-          "link": null
-        },
-        {
           "localized_name": "moderation",
           "name": "model.moderation",
           "type": "COMBO",
@@ -126,6 +135,13 @@
         {
           "localized_name": "input_image_mask",
           "name": "model.input_image_mask",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "input_image_markup",
+          "name": "model.input_image_markup",
           "shape": 7,
           "type": "IMAGE",
           "link": null
@@ -170,28 +186,30 @@
       },
       "widgets_values": [
         "A lighthouse on a cliff at dusk, waves below, soft watercolor illustration",
-        "openai/gpt-image-2",
+        "openai/gpt-image-2-6-sunburst",
         "1k",
         "3:2",
         "low",
+        1,
+        "high",
         "auto",
         "png",
         100,
-        1,
         "low",
         1800,
         false
       ],
       "widgets_values_named": {
         "prompt": "A lighthouse on a cliff at dusk, waves below, soft watercolor illustration",
-        "model": "openai/gpt-image-2",
+        "model": "openai/gpt-image-2-6-sunburst",
         "model.resolution": "1k",
         "model.ratio": "3:2",
         "model.quality": "low",
+        "model.samples": 1,
+        "model.complexity": "high",
         "model.background": "auto",
         "model.output_format": "png",
         "model.output_compression": 100,
-        "model.samples": 1,
         "model.moderation": "low",
         "timeout": 1800,
         "force_rerun": false
