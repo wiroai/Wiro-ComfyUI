@@ -30,8 +30,9 @@ LLM_MODELS_URL = "https://llm.wiro.ai/v1/models?limit=1000"
 REFRESH_AFTER = 6 * 3600  # seconds before a saved copy is fetched again
 # Bump when the saved records change: their shape, their price method ids, or the catalog fields they
 # are built from. Older files are ignored. 4: max_files comes from maxinputlength; a 1.1.1 install that
-# runs after Wiro's rename saves max_files None for every file field.
-CACHE_FORMAT = 4
+# runs after Wiro's rename saves max_files None for every file field. 5: multiselect settings are kept
+# (a 1.2.1 file has none, so a required one such as a TTS voice was never sent).
+CACHE_FORMAT = 5
 CATALOG_CACHE = f"catalog-v{CACHE_FORMAT}.json"
 LLM_CACHE = f"llm-models-v{CACHE_FORMAT}.json"
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -41,7 +42,7 @@ LLM_SNAPSHOT = os.path.join(PACKAGE_DIR, "llm_models_snapshot.json")
 # Models that stream over a WebSocket session cannot run as a single task.
 SKIP_CATEGORIES = {"realtime-conversation", "realtime-tts", "realtime-stt", "voice-agent"}
 KEEP_TYPES = {
-    "text", "textarea", "select", "selectwithcover", "number", "float", "range", "checkbox",
+    "text", "textarea", "select", "selectwithcover", "multiselect", "number", "float", "range", "checkbox",
     "json", "json-array", "fileinput", "multifileinput", "combinefileinput",
 }
 FILE_TYPES = ("fileinput", "multifileinput", "combinefileinput")
@@ -93,6 +94,13 @@ def compact_param(item: dict) -> Optional[dict]:
         return entry
     if ptype in ("text", "textarea", "json", "json-array"):
         entry["default"] = ""  # Wiro's text defaults are sample prompts; the nodes start empty
+    elif ptype == "multiselect":
+        # One or more of the options, sent comma-separated; the default is Wiro's own pick.
+        default = item.get("defaultvalue")
+        picks = default if isinstance(default, list) else str(default or "").split(",")
+        entry["default"] = ",".join(str(v).strip() for v in picks if str(v).strip())
+        entry["options"] = [str(o.get("value", o.get("id", ""))) for o in item.get("options") or []
+                            if isinstance(o, dict)]
     else:
         entry["default"] = "" if item.get("defaultvalue") is None else str(item.get("defaultvalue"))
     if ptype in ("select", "selectwithcover"):

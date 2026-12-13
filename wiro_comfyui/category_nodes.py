@@ -20,7 +20,7 @@ from typing import Any, Optional
 
 from . import catalog, media, roles, runner
 from .client import WiroError, resolve_credentials
-from .widgets import FILE_TYPES, display_name, number_spec, select_choices, wiro_value
+from .widgets import FILE_TYPES, display_name, multiselect_tooltip, number_spec, select_choices, wiro_value
 
 log = logging.getLogger("comfyui-wiro")
 
@@ -99,6 +99,9 @@ def setting_input(io, param: dict, name: Optional[str] = None):
                                 step=spec["step"], control_after_generate=False, **common)
         return io.Float.Input(pid, default=spec["default"], min=spec.get("min"), max=spec.get("max"),
                               step=spec["step"], round=False, **common)
+    if ptype == "multiselect":
+        common["tooltip"] = multiselect_tooltip(param)
+        return io.String.Input(pid, multiline=False, default=param.get("default", ""), **common)
     if ptype in ("json", "json-array"):
         common["advanced"] = True
         return io.String.Input(pid, multiline=True, default="", **common)

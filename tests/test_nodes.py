@@ -84,6 +84,13 @@ def test_widget_for():
     assert nodes.widget_for({"id": "inputAudio", "type": "fileinput"})[0] == "AUDIO"
 
 
+def test_wiro_value_multiselect():
+    param = {"id": "voice", "type": "multiselect", "required": True}
+    assert nodes.wiro_value(param, "achernar") == "achernar"
+    assert nodes.wiro_value(param, " kore , achird ,") == "kore,achird"
+    assert nodes.wiro_value(param, " ") is None
+
+
 def test_wiro_value():
     assert nodes.wiro_value({"id": "seed", "type": "number"}, 0) is None
     assert nodes.wiro_value({"id": "seed", "type": "number"}, 42) == 42

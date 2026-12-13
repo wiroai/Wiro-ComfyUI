@@ -146,7 +146,7 @@ def file_params_from_tool(tool: dict) -> dict:
 
 
 def required_defaults_from_tool(tool: dict) -> dict:
-    """Defaults of the required settings (selects, numbers, checkboxes) in a
+    """Defaults of the required settings (selects, multiselects, numbers, checkboxes) in a
     Tool/Detail response, so a run that leaves them out still validates.
     Text, JSON and file parameters are never filled in."""
     result: dict = {}
@@ -164,6 +164,11 @@ def required_defaults_from_tool(tool: dict) -> dict:
                 result[str(pid)] = int(number) if number.is_integer() and ptype != "float" else number
             elif ptype in ("select", "checkbox"):
                 result[str(pid)] = str(default)
+            elif ptype == "multiselect":
+                picks = default if isinstance(default, list) else [default]
+                joined = ",".join(str(v).strip() for v in picks if str(v).strip())
+                if joined:
+                    result[str(pid)] = joined
     return result
 
 
