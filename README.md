@@ -137,11 +137,11 @@ The `example_workflows` folder has eleven workflows. They also show up in ComfyU
 
 ![Wiro Run Workflow](docs/screenshots/run_workflow.png)
 
-![Wiro GPT Image 2 with a Wiro API Key node](docs/screenshots/text_to_image.png)
+![An image model node with a Wiro API Key node](docs/screenshots/text_to_image.png)
 
-![An LLM writes the prompt, then GPT Image 2 draws it](docs/screenshots/run_model_llm_to_image.png)
+![An LLM writes the prompt, then an image model draws it](docs/screenshots/run_model_llm_to_image.png)
 
-![GPT Image 2 makes a still and Seedance animates it](docs/screenshots/image_to_video.png)
+![An image model makes a still and Seedance animates it](docs/screenshots/image_to_video.png)
 
 ![Eleven v4 speaks a line and Speech to Text transcribes it](docs/screenshots/speech_and_transcript.png)
 
