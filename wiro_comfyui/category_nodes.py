@@ -159,6 +159,20 @@ def _uploads(param: dict, kind: str, value: Any) -> list:
     return [runner.video_upload(param["id"], value)]
 
 
+def file_inputs(spec: dict, plan: dict) -> dict:
+    """{node input: (parameter id, the most files it sends or None for no limit, whether the node
+    needs it)} for a planned model, so the browser counts a run's files as build_request sends them."""
+    aliases = setting_aliases(plan["settings"] + plan["extra_files"])
+    inputs = [(ROLE_INPUTS[role][0], roles.ROLE_SOCKETS[role], param, spec["roles"][role])
+              for role, param in plan["roles"].items() if role != "text"]
+    inputs += [(f"model.{aliases[param['id']]}", roles.file_kind(param).upper(), param, False)
+               for param in plan["extra_files"]]
+    return {
+        name: (param["id"], param.get("max_files") if kind == "IMAGE" and param["type"] != "fileinput" else 1, needed)
+        for name, kind, param, needed in inputs
+    }
+
+
 def build_request(spec: dict, model_value: dict, top: dict) -> tuple:
     """(slug, values, uploads, file types, plan) for one run of a category node."""
     slug = (model_value or {}).get("model")

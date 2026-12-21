@@ -4,6 +4,7 @@ browser extension uses to hand over a key. See keystore.py."""
 from __future__ import annotations
 
 import logging
+import re
 
 from . import keystore
 
@@ -52,12 +53,40 @@ def register() -> None:
     _registered = True
 
 
+def _files_asked(option: dict) -> int:
+    """How many files a price option asks for: the numbers of its QUANTITY inputs together."""
+    counts = (re.fullmatch(r"QUANTITY:(\d+)", str(want)) for want in option["inputs"].values())
+    return sum(int(count.group(1)) for count in counts if count)
+
+
+def _file_inputs(model: dict) -> dict:
+    """{node: its file inputs, see category_nodes.file_inputs} for the nodes that run a model."""
+    from . import roles
+    from .category_nodes import file_inputs
+    from .nodes import run_model_file_inputs
+
+    planned = {spec["node"]: file_inputs(spec, plan)
+               for spec in roles.CATEGORY_SPECS for _, plan in roles.models_for(spec, [model])}
+    return {**planned, "WiroRunModel": run_model_file_inputs(model.get("params") or [])}
+
+
+def _model_prices(model: dict) -> dict:
+    # Wiro AI bills the option that fits a run and asks for the most files, the first in the
+    # list on a tie. In this order that is the first one that fits.
+    options = sorted(model.get("price") or [], key=_files_asked, reverse=True)
+    prices = {"price": options, "cps": model.get("cps"), "approx": model.get("approx")}
+    named = {key for option in options for key in option["inputs"]}
+    defaults = {p["id"]: p["default"] for p in model.get("params") or [] if p["id"] in named and p.get("default")}
+    if defaults:
+        prices["defaults"] = defaults  # what Wiro AI fills in for a setting the run leaves out
+    if any(str(want).startswith("QUANTITY:") for option in options for want in option["inputs"].values()):
+        prices["files"] = _file_inputs(model)
+    return prices
+
+
 def price_tables(models: list, llm_models: list, fixed: dict) -> dict:
     return {
-        "models": {
-            m["slug"]: {"price": m.get("price") or [], "cps": m.get("cps"), "approx": m.get("approx")}
-            for m in models
-        },
+        "models": {m["slug"]: _model_prices(m) for m in models},
         "llm": {m["id"]: {"prompt": m.get("prompt"), "completion": m.get("completion")} for m in llm_models},
         "fixed": dict(fixed),
     }
