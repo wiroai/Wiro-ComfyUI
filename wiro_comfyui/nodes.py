@@ -230,6 +230,19 @@ def _single(file_params, field) -> bool:
     return bool(file_params) and file_params.get(field) == "fileinput"
 
 
+def run_model_file_inputs(params: list) -> dict:
+    """Like category_nodes.file_inputs, for Wiro Run Model with its field settings on auto."""
+    file_params = {p["id"]: p["type"] for p in params if p["type"] in FILE_TYPES}
+    inputs = {}
+    for name, kind, index in (("image", "image", 0), ("image_2", "image", 1), ("audio", "audio", 0), ("video", "video", 0)):
+        try:
+            field = pick_file_field(file_params, kind, index=index)
+        except ValueError:
+            continue  # the model takes no such file, and the node says so
+        inputs[name] = (field, 1 if kind != "image" or _single(file_params, field) else None, False)
+    return inputs
+
+
 # ---------------------------------------------------------------- model nodes
 
 KIND_OUTPUTS = {

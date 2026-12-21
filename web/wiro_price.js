@@ -8,6 +8,10 @@ import { api } from "../../scripts/api.js";
 
 const SKIP = new Set(["WiroApiKey"]);
 const COUNT_KEYS = ["samples", "numImages", "num_images", "maxImages", "max_images", "numberOfImages", "outputs"];
+// Wiro Run Model inputs that say which files a run gets.
+const FILE_SETTINGS = ["parameters", "image_field", "image_2_field", "audio_field", "video_field"];
+const MUTED = 2;
+const BYPASSED = 4;
 let prices = null;
 
 async function loadPrices() {
@@ -26,18 +30,40 @@ function usd(value) {
   return `$${Number(value.toPrecision(2))}`;
 }
 
+// The slot of an input that something is connected to, or -1.
+function connectedSlot(node, name) {
+  return (node.inputs ?? []).findIndex((input) => input.name === name && input.link != null);
+}
+
+// Undefined when another node sets the widget: what it shows is then not what runs.
 function widgetValue(node, name) {
+  if (connectedSlot(node, name) >= 0) return undefined;
   return node.widgets?.find((w) => w.name === name)?.value;
 }
 
-function settings(node, prefix) {
+// The settings on the node. A blank one is not sent, so Wiro AI runs with its default.
+function settings(node, prefix, defaults) {
   const values = {};
   for (const widget of node.widgets ?? []) {
-    if (!widget.name) continue;
-    if (prefix && widget.name.startsWith(prefix)) values[widget.name.slice(prefix.length)] = widget.value;
-    else if (!prefix) values[widget.name] = widget.value;
+    if (widget.name?.startsWith(prefix)) values[widget.name.slice(prefix.length)] = widgetValue(node, widget.name);
+  }
+  for (const [key, value] of Object.entries(defaults ?? {})) {
+    if (lookup(values, key) === "") values[key] = value;
   }
   return values;
+}
+
+// The settings in Wiro Run Model's JSON, with Wiro AI's defaults for the ones left out. Empty when the
+// JSON cannot be read, or comes from another node.
+function typedSettings(node, defaults) {
+  const text = widgetValue(node, "parameters");
+  if (text === undefined) return {};
+  try {
+    const typed = Object.entries(JSON.parse(text.trim() || "{}")).filter(([, value]) => value !== null);
+    return { ...defaults, ...Object.fromEntries(typed) };
+  } catch (error) {
+    return {};
+  }
 }
 
 // Category nodes name their settings in snake_case; price tiers use Wiro's ids.
@@ -49,16 +75,55 @@ function lookup(values, key) {
   return values[key] !== undefined ? values[key] : values[snake(key)];
 }
 
-function matches(entry, values) {
-  const inputs = entry.inputs ?? {};
-  return Object.entries(inputs).every(([key, want]) => {
-    if (String(want).startsWith("QUANTITY:")) return false;
-    const value = lookup(values, key);
-    return value !== undefined && String(value) === String(want);
-  });
+// The number of files in a field of Wiro Run Model's JSON: a list, or text with commas between the URLs.
+function urlCount(value) {
+  const urls = Array.isArray(value) ? value : String(value ?? "").replaceAll(";base64,", ";base64").split(",");
+  return urls.filter((url) => String(url ?? "").trim()).length;
 }
 
-export function priceLabel(info, values, promptText = "") {
+// How many files a run gets in a field, as a function of the field that returns [at least, at most].
+// inputs: { name: [field, the most files it sends, whether the node needs it] }, when files change the price.
+function fileCounter(node, inputs, values) {
+  if (!inputs || FILE_SETTINGS.some((name) => connectedSlot(node, name) >= 0)) return () => [0, Infinity];
+  const counts = {};
+  for (const [name, [auto, limit, needed]] of Object.entries(inputs)) {
+    const slot = connectedSlot(node, name);
+    if (slot < 0 && !needed) continue;
+    const typed = widgetValue(node, `${name}_field`)?.trim() || "auto";
+    const count = (counts[typed.toLowerCase() === "auto" ? auto : typed] ??= [0, 0]);
+    // One image or a batch of them. A muted or bypassed node, a reroute and a subgraph can also bring nothing,
+    // but the node does not run without an input it needs.
+    const source = slot < 0 ? null : node.getInputNode?.(slot);
+    const live = source && !source.isVirtualNode && source.mode !== MUTED && source.mode !== BYPASSED;
+    if (live || needed) count[0] += 1;
+    count[1] += limit ?? Infinity;
+  }
+  return (field) => {
+    const [least, most] = counts[field] ?? [0, 0];
+    const urls = urlCount(values[field]);
+    return [least + urls, most + urls];
+  };
+}
+
+// The inputs of a price option that the node cannot tell about, or null when the option does not fit the run.
+function openInputs(entry, values, files) {
+  const open = [];
+  for (const [key, want] of Object.entries(entry.inputs ?? {})) {
+    const asked = /^QUANTITY:(\d+)$/.exec(String(want));
+    if (asked) {
+      const [least, most] = files(key);
+      if (most < Number(asked[1])) return null;
+      if (least < Number(asked[1])) open.push(key);
+      continue;
+    }
+    const value = lookup(values, key);
+    if (value === undefined) open.push(key);
+    else if (String(value) !== String(want)) return null;
+  }
+  return open;
+}
+
+export function priceLabel(info, values, files, promptText = "") {
   if (!info) return "";
   const entries = info.price ?? [];
   if (!entries.length) {
@@ -66,15 +131,28 @@ export function priceLabel(info, values, promptText = "") {
     if (info.approx) return `~${usd(info.approx)} per run`;
     return info.cps ? `${usd(info.cps)} per second of run time` : "";
   }
-  const specific = entries.filter((e) => Object.keys(e.inputs ?? {}).length);
-  const hit = specific.find((e) => matches(e, values)) ?? entries.find((e) => !Object.keys(e.inputs ?? {}).length);
-  if (!hit) {
-    const lowest = Math.min(...entries.map((e) => Number(e.price) || 0).filter((p) => p > 0));
-    return Number.isFinite(lowest) ? `from ${usd(lowest)}` : "";
+  // The options come in the order Wiro AI tries them, and a run is billed by the first that fits. When the
+  // node cannot tell which one that is, the label is the lowest price it can be.
+  const possible = [];
+  for (const entry of entries) {
+    const open = openInputs(entry, values, files);
+    // Not this one either when an earlier option fits every time it does.
+    const same = ({ entry: earlier, open: keys }) => keys.every((key) => earlier.inputs[key] === entry.inputs?.[key]);
+    if (!open || possible.some(same)) continue;
+    possible.push({ entry, open });
+    if (!open.length) break;
   }
-  const price = Number(hit.price) || 0;
+  const labels = new Set(possible.map(({ entry }) => optionLabel(entry, values, promptText)));
+  if (labels.size === 1 && !possible.at(-1).open.length) return [...labels][0];
+  const priced = possible.length ? possible.map(({ entry }) => entry) : entries;
+  const amounts = priced.map((entry) => Number(entry.price) || 0).filter((price) => price > 0);
+  return amounts.length ? `from ${usd(Math.min(...amounts))}` : "";
+}
+
+function optionLabel(entry, values, promptText) {
+  const price = Number(entry.price) || 0;
   // Wiro's price methods, each with the words Wiro shows after its price.
-  switch (hit.method) {
+  switch (entry.method) {
     case "per-run":
       return `${usd(price)} per run`;
     case "per-output-file": {
@@ -87,7 +165,8 @@ export function priceLabel(info, values, promptText = "") {
     case "per-total-token":
       return `${usd(price * 1e6)} per 1M input and output tokens`;
     case "per-output-megapixel":
-      return `${usd(price)} per output megapixel`;
+      // Each input image is billed per megapixel too, on the options for runs with images.
+      return entry.input ? `from ${usd(price + entry.input)}` : `${usd(price)} per output megapixel`;
     case "per-input-character": {
       const length = String(promptText ?? "").length;
       return length ? `~${usd(price * length)}` : `${usd(price)} per prompt character`;
@@ -117,30 +196,21 @@ function estimate(node) {
     return `${usd(p.prompt * 1e6)} in, ${usd(p.completion * 1e6)} out /1M tok`;
   }
   if (type === "WiroRunWorkflow") return "billed per step";
-  if (prices.fixed?.[type]) {
-    const values = settings(node, "");
-    return priceLabel(prices.models?.[prices.fixed[type]], values, values.prompt);
-  }
-  if (type === "WiroRunModel") {
-    let values = {};
-    try {
-      values = JSON.parse(widgetValue(node, "parameters") || "{}") ?? {};
-    } catch (error) {
-      values = {};
-    }
-    const prompt = widgetValue(node, "prompt") || values.prompt || "";
-    return priceLabel(prices.models?.[String(widgetValue(node, "model") || "").trim()], values, prompt);
-  }
-  const values = settings(node, "model.");
-  const prompt = widgetValue(node, "prompt") ?? widgetValue(node, "text") ?? "";
-  return priceLabel(prices.models?.[widgetValue(node, "model")], values, prompt);
+  const fixed = prices.fixed?.[type];
+  const typed = type === "WiroRunModel";
+  const info = prices.models?.[fixed ?? String(widgetValue(node, "model") ?? "").trim()];
+  if (!info) return "";
+  const values = typed ? typedSettings(node, info.defaults) : settings(node, fixed ? "" : "model.", info.defaults);
+  const prompt = widgetValue(node, "prompt") || widgetValue(node, "text") || (typed && values.prompt) || "";
+  return priceLabel(info, values, fileCounter(node, info.files?.[type], values), prompt);
 }
 
 function signature(node) {
-  // Settings only: "$$" widgets are the frontend's own (progress text, previews)
-  // and change while and after the node runs.
+  // Settings and connections only: "$$" widgets are the frontend's own (progress
+  // text, previews) and change while and after the node runs.
   const settingsWidgets = (node.widgets ?? []).filter((w) => !String(w.name ?? "").startsWith("$$"));
-  return JSON.stringify(settingsWidgets.map((w) => [w.name, w.value]));
+  const connected = (node.inputs ?? []).filter((input) => input.link != null);
+  return JSON.stringify([settingsWidgets.map((w) => [w.name, w.value]), connected.map((i) => [i.name, i.link])]);
 }
 
 function badgeText(node) {
