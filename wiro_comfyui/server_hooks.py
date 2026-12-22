@@ -63,11 +63,12 @@ def _file_inputs(model: dict) -> dict:
     """{node: its file inputs, see category_nodes.file_inputs} for the nodes that run a model."""
     from . import roles
     from .category_nodes import file_inputs
-    from .nodes import run_model_file_inputs
+    from .nodes import FIXED_NODE_FILES, FIXED_NODE_MODELS, run_model_file_inputs
 
     planned = {spec["node"]: file_inputs(spec, plan)
                for spec in roles.CATEGORY_SPECS for _, plan in roles.models_for(spec, [model])}
-    return {**planned, "WiroRunModel": run_model_file_inputs(model.get("params") or [])}
+    fixed = {node: FIXED_NODE_FILES[node] for node, slug in FIXED_NODE_MODELS.items() if slug == model["slug"]}
+    return {**planned, **fixed, "WiroRunModel": run_model_file_inputs(model.get("params") or [])}
 
 
 def _model_prices(model: dict) -> dict:
@@ -79,7 +80,9 @@ def _model_prices(model: dict) -> dict:
     defaults = {p["id"]: p["default"] for p in model.get("params") or [] if p["id"] in named and p.get("default")}
     if defaults:
         prices["defaults"] = defaults  # what Wiro AI fills in for a setting the run leaves out
-    if any(str(want).startswith("QUANTITY:") for option in options for want in option["inputs"].values()):
+    # An option asks for files, or each input image adds to its price.
+    if any(option.get("input") or any(str(want).startswith("QUANTITY:") for want in option["inputs"].values())
+           for option in options):
         prices["files"] = _file_inputs(model)
     return prices
 

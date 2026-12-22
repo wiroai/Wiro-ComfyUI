@@ -243,6 +243,14 @@ def run_model_file_inputs(params: list) -> dict:
     return inputs
 
 
+def model_node_file_inputs(params: list) -> dict:
+    """Like category_nodes.file_inputs, for a node made for one model."""
+    def most(param: dict):
+        return param.get("max_files") if _file_socket(param["id"]) == "IMAGE" and param["type"] != "fileinput" else 1
+
+    return {p["id"]: (p["id"], most(p), False) for p in params if p["type"] in FILE_TYPES}
+
+
 # ---------------------------------------------------------------- model nodes
 
 KIND_OUTPUTS = {
@@ -427,8 +435,9 @@ for _spec in load_model_specs():
     NODE_CLASS_MAPPINGS[_spec["node"]] = make_model_node(_spec)
     NODE_DISPLAY_NAME_MAPPINGS[_spec["node"]] = _spec["display_name"]
 
-# Fixed model nodes: node id -> model slug (for the price display).
+# Fixed model nodes: node id -> model slug, and node id -> its file inputs (for the price display).
 FIXED_NODE_MODELS = {spec["node"]: spec["model"] for spec in load_model_specs()}
+FIXED_NODE_FILES = {spec["node"]: model_node_file_inputs(spec["parameters"]) for spec in load_model_specs()}
 
 from .extra_nodes import WiroLLM, WiroRunWorkflow  # noqa: E402
 
