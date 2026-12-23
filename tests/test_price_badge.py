@@ -25,12 +25,34 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "models_priced_by_files.json"), encoding="utf-8") as handle:
     MODELS = {model["slug"]: model for model in json.load(handle)["models"]}
 QWEN = "qwen/qwen-image-2-1"
+GPT = "openai/gpt-image-2-6-sunburst"
 
 # What a connected input can come from.
 LIVE = {"mode": 0}
 UNSURE = [{"mode": 2}, {"mode": 4}, {"mode": 0, "isVirtualNode": True}, None]  # muted, bypassed, reroute, subgraph
 OTHER_NODE = object()  # a setting that another node sets
 LEFT_OUT = object()  # a setting that is not in Wiro Run Model's JSON
+
+
+def gpt_image(price: float, image_price: float) -> dict:
+    """GPT Image's file inputs and count, and a box for an image's URL as other models have. Each input image adds
+    image_price to every output file."""
+    options = [("low", price), ("high", price * 8)]
+    return catalog.compact_model({
+        "cleanslugowner": "openai", "cleanslugproject": "gpt-image-2-6-sunburst",
+        "categories": ["text-to-image", "image-editing"],
+        "dynamicprice": [{"inputs": {"quality": quality}, "price": cost, "priceInput": image_price,
+                          "priceMethod": "per-output-file"} for quality, cost in options],
+        "parameters": [{"items": [
+            {"id": "inputImage", "type": "combinefileinput", "maxinputlength": 16},
+            {"id": "inputImageUrl", "type": "text"},
+            {"id": "inputImageMask", "type": "combinefileinput", "maxinputlength": 1},
+            {"id": "inputImageMarkup", "type": "combinefileinput", "maxinputlength": 1},
+            {"id": "prompt", "type": "textarea", "required": True},
+            {"id": "quality", "type": "select", "defaultvalue": "low", "options": [{"value": q} for q, _ in options]},
+            {"id": "samples", "type": "number", "defaultvalue": "1", "minvalue": "1", "maxvalue": "10"},
+        ]}],
+    })
 
 
 def badges(models: list, specs: list) -> list:
@@ -78,6 +100,10 @@ def sent_by(node: str, widgets: dict, files: dict) -> tuple:
     if node == "WiroRunModel":
         with pytest.raises(Sent) as sent:
             nodes.WiroRunModel().run(wiro_auth=WiroCredentials("key"), **widgets, **files)
+        return sent.value.args
+    if node in nodes.FIXED_NODE_MODELS:
+        with pytest.raises(Sent) as sent:
+            nodes.NODE_CLASS_MAPPINGS[node]().run(wiro_auth=WiroCredentials("key"), **widgets, **files)
         return sent.value.args
     spec = next(s for s in roles.CATEGORY_SPECS if s["node"] == node)
     held = {**widgets, **files}
@@ -211,13 +237,18 @@ def test_badge_names_the_billed_option_for_every_setting(slug):
 # ------------------------------------------------- in dollars
 
 
+PRICED = {**MODELS, GPT: gpt_image(0.025, 0.01)}
+
+
 def spec(node: str, slug: str, inputs=None, typed=None, **settings) -> dict:
-    """A category node, or Wiro Run Model with its JSON in typed, as the browser has it."""
+    """A category node, a node made for one model, or Wiro Run Model with its JSON in typed, as the browser has it."""
     inputs = inputs or {}
     if node == "WiroRunModel":
         text = typed if isinstance(typed, str) else json.dumps(typed or {})
         return {"type": node, "widgets": {"model": slug, "prompt": "", "parameters": text, **settings}, "inputs": inputs}
-    model = MODELS[slug]
+    if node in nodes.FIXED_NODE_MODELS:
+        return {"type": node, "widgets": settings, "inputs": inputs}
+    model = PRICED[slug]
     plan = roles.plan_model(next(s for s in roles.CATEGORY_SPECS if s["node"] == node), model)
     aliases = category_nodes.setting_aliases(plan["settings"] + plan["extra_files"])
     widgets = {f"model.{aliases[p['id']]}": settings.get(p["id"], p["default"]) for p in plan["settings"]}
@@ -225,6 +256,7 @@ def spec(node: str, slug: str, inputs=None, typed=None, **settings) -> dict:
 
 
 FLUX, IDEOGRAM, VQA = "black-forest-labs/flux-2-pro", "ideogram/v4-6", "sensenova/sensenova-u1-6-8b-vqa"
+GPT_NODE = "WiroGPTImage26Sunburst"
 REMIX = {"route": "remix", "quality": "medium", "size": "auto_4k"}
 
 
@@ -264,13 +296,86 @@ REMIX = {"route": "remix", "quality": "medium", "size": "auto_4k"}
     (spec("WiroRunModel", IDEOGRAM, {"image": LIVE}, REMIX), "$0.12 per output file"),
     (spec("WiroRunModel", IDEOGRAM, {"image": LIVE}, REMIX, image_field="referenceImages"), "$0.20 per output file"),
     (spec("WiroRunModel", IDEOGRAM, {"image": LIVE, "image_field": LIVE}, REMIX), "from $0.12"),
+    # Priced per output file, and each input image adds to every one of them. A connected image can be a batch.
+    (spec("WiroTextToImage", GPT), "$0.025 per output file"),
+    (spec("WiroTextToImage", GPT, samples=3), "$0.075 per run"),
+    (spec("WiroTextToImage", GPT, {"model.input_image": LIVE}), "from $0.035"),
+    (spec("WiroTextToImage", GPT, {"model.input_image": LIVE}, samples=3), "from $0.105"),
+    (spec("WiroTextToImage", GPT, {"model.input_image_mask": LIVE, "model.input_image_markup": LIVE}),
+     "$0.025 per output file"),  # a mask and a markup image are not input images
+    (spec("WiroTextToImage", GPT, inputImageUrl="https://example.com/a.png", samples=2), "$0.07 per run"),
+    (spec("WiroTextToImage", GPT, {"model.input_image_url": LIVE}), "from $0.025"),
+    (spec("WiroImageEdit", GPT), "from $0.035"),
+    (spec("WiroImageEdit", GPT, {"images": LIVE, "mask": LIVE}), "from $0.035"),
+    (spec("WiroImageEdit", GPT, {"images": LIVE, "model.quality": LIVE}, samples=3), "from $0.105"),
+    (spec(GPT_NODE, GPT, quality="low", samples=3), "$0.075 per run"),
+    (spec(GPT_NODE, GPT, {"inputImage": LIVE}, quality="low", samples=3), "from $0.105"),
+    (spec(GPT_NODE, GPT, {"inputImage": LIVE, "samples": LIVE}, quality="high", samples=3), "from $0.21"),
+    (spec("WiroRunModel", GPT, {"image": LIVE}), "from $0.035"),
+    (spec("WiroRunModel", GPT, {"image": LIVE}, {"inputImage": ["https://example.com/a.png"], "samples": 2}),
+     "from $0.09"),
+    (spec("WiroRunModel", GPT, {"parameters": LIVE}), "from $0.025"),
     # Priced per second of the audio or the video.
     (spec("WiroSpeechToText", "ai-sage/gigaam-v4"), "$0.00004 per second of input audio"),
     (spec("WiroRunModel", "wiro/speech-restoration", {"audio": LIVE}), "$0.0004 per second of input audio"),
     (spec("WiroRunModel", "wiro/speech-restoration", {"video": LIVE}), "$0.0004 per second of input video"),
 ])
 def test_badge_in_dollars(node, expected):
-    assert badges(list(MODELS.values()), [node]) == [expected]
+    assert badges(list(PRICED.values()), [node]) == [expected]
+
+
+@pytest.mark.parametrize(("price", "image_price", "typed", "expected"), [
+    (0.006, 0.01, {"samples": "1"}, "$0.006 per output file"),
+    (0.006, 0.01, {"inputImage": ["a.png"], "samples": "1"}, "$0.016 per output file"),
+    (0.006, 0.01, {"inputImage": ["a.png", "b.png"], "samples": 3}, "$0.078 per run"),
+    (0.025, 0.01, {"inputImage": ["a.png"], "inputImageMask": ["m.png"], "inputImageMarkup": ["k.png"],
+                   "samples": "2"}, "$0.07 per run"),
+    (0.025, 0.01, {"inputImage": ["a.png"], "inputImageUrl": "https://x.test/1.png,https://x.test/2.png",
+                   "samples": "1"}, "$0.055 per output file"),
+    (0.025, 0.01, {"inputImage": ["", " ", "a.png"], "samples": "1"}, "$0.035 per output file"),
+    (0.025, 0.01, {"inputImage": "https://x.test/1.png", "samples": "2"}, "$0.07 per run"),
+    (0.025, 0.01, {"inputImage": "https://x.test/w_400,h_300/1.png", "samples": "2"}, "$0.07 per run"),
+    (0.025, 0.01, {"inputImage": ["a.png", "a.png"], "samples": "1"}, "$0.045 per output file"),
+    (0.03, None, {"inputImage": ["a.png", "b.png"], "samples": "2"}, "$0.06 per run"),
+    (0.05, 0.01, {"inputImage": ["a.png"], "n": "4"}, "$0.24 per run"),
+    (0.211, 0.01, {"inputImageMultiple": ["a.png"] * 8, "inputImageUrlMultiple": ["b.png"] * 8, "samples": "10"},
+     "$3.71 per run"),
+])
+def test_each_input_image_adds_to_every_output_file(price, image_price, typed, expected):
+    assert badges([gpt_image(price, image_price)], [spec("WiroRunModel", GPT, typed=typed)]) == [expected]
+
+
+def test_badge_is_the_bill_for_every_way_to_connect_input_images():
+    model = gpt_image(1, 0.1)
+    catalog.set_for_tests([model])
+    options = {option["inputs"]["quality"]: option for option in model["price"]}
+
+    def bill(node: str, widgets: dict, files: dict) -> float:
+        values, uploads = sent_by(node, widgets, files)
+        option = options[values.get("quality", "low")]
+        images = sum(upload.field == "inputImage" for upload in uploads)
+        return round((option["price"] + images * option["input"]) * int(values.get("samples", 1)), 6)
+
+    specs, expected = [], []
+    files = price_tables([model], [], nodes.FIXED_NODE_MODELS)["models"][GPT]["files"]
+    assert set(files) == {"WiroTextToImage", "WiroImageEdit", "WiroRunModel", GPT_NODE}
+    for node, inputs in files.items():
+        needed = {name for name, (_, _, must) in inputs.items() if must}
+        for combo in itertools.product([LEFT_OUT, LIVE, *UNSURE], repeat=len(inputs)):
+            plugged = {name: source for name, source in zip(inputs, combo) if source is not LEFT_OUT}
+            sure = {name for name, source in plugged.items() if source == LIVE} | needed
+            batches = [[(name, size) for size in ([] if name in sure else [None])
+                        + ([1, 2] if name in plugged or name in needed else [])] for name in inputs]
+            for quality, samples in (("low", 1), ("low", 3), ("high", 2)):
+                picked = {"quality": quality, "samples": samples}
+                shown = spec(node, GPT, plugged, **({"typed": picked} if node == "WiroRunModel" else picked))
+                bills = {bill(node, shown["widgets"], {name: size for name, size in batch if size})
+                         for batch in itertools.product(*batches)}
+                unit = "per run" if samples > 1 else "per output file"
+                specs.append(shown)
+                expected.append(f"${min(bills):.2f} {unit}" if len(bills) == 1 else f"from ${min(bills):.2f}")
+    wrong = [case for case in zip(specs, badges([model], specs), expected) if case[1] != case[2]]
+    assert not wrong[:3], f"{len(wrong)} of {len(specs)} badges"
 
 
 def test_first_option_that_fits_is_billed_when_none_counts_files():

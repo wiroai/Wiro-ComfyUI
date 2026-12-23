@@ -7,7 +7,9 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const SKIP = new Set(["WiroApiKey"]);
-const COUNT_KEYS = ["samples", "numImages", "num_images", "maxImages", "max_images", "numberOfImages", "outputs"];
+const COUNT_KEYS = ["samples", "n", "numImages", "num_images", "maxImages", "max_images", "numberOfImages", "outputs"];
+// The fields that hold a run's input images. A mask or a markup image is not one of them.
+const IMAGE_FIELDS = ["inputImage", "inputImageUrl", "inputImageMultiple", "inputImageUrlMultiple"];
 // Wiro Run Model inputs that say which files a run gets.
 const FILE_SETTINGS = ["parameters", "image_field", "image_2_field", "audio_field", "video_field"];
 const MUTED = 2;
@@ -75,9 +77,10 @@ function lookup(values, key) {
   return values[key] !== undefined ? values[key] : values[snake(key)];
 }
 
-// The number of files in a field of Wiro Run Model's JSON: a list, or text with commas between the URLs.
+// The number of files in a field of Wiro Run Model's JSON: a list, or text with commas between the URLs. A comma
+// that no URL follows is part of the one before it.
 function urlCount(value) {
-  const urls = Array.isArray(value) ? value : String(value ?? "").replaceAll(";base64,", ";base64").split(",");
+  const urls = Array.isArray(value) ? value : String(value ?? "").split(/,(?=[\s,"]*(?:https?:|data:|$))/i);
   return urls.filter((url) => String(url ?? "").trim()).length;
 }
 
@@ -100,8 +103,10 @@ function fileCounter(node, inputs, values) {
   }
   return (field) => {
     const [least, most] = counts[field] ?? [0, 0];
-    const urls = urlCount(values[field]);
-    return [least + urls, most + urls];
+    const urls = urlCount(lookup(values, field));
+    // A setting for URLs that another node sets can hold any number of them.
+    const open = [field, snake(field)].some((key) => key in values && values[key] === undefined);
+    return [least + urls, open ? Infinity : most + urls];
   };
 }
 
@@ -142,23 +147,44 @@ export function priceLabel(info, values, files, promptText = "") {
     possible.push({ entry, open });
     if (!open.length) break;
   }
-  const labels = new Set(possible.map(({ entry }) => optionLabel(entry, values, promptText)));
+  const labels = new Set(possible.map(({ entry }) => optionLabel(entry, values, files, promptText)));
   if (labels.size === 1 && !possible.at(-1).open.length) return [...labels][0];
   const priced = possible.length ? possible.map(({ entry }) => entry) : entries;
-  const amounts = priced.map((entry) => Number(entry.price) || 0).filter((price) => price > 0);
+  const amounts = priced.map((entry) => lowestPrice(entry, values, files)).filter((price) => price > 0);
   return amounts.length ? `from ${usd(Math.min(...amounts))}` : "";
 }
 
-function optionLabel(entry, values, promptText) {
+// The number of output files the settings ask for.
+function outputCount(values) {
+  const key = COUNT_KEYS.find((k) => Number(lookup(values, k)) > 1);
+  return key ? Math.floor(Number(lookup(values, key))) : 1;
+}
+
+// The price of one output file, as [at least, at most]: each input image adds entry.input to it.
+function filePrice(entry, files) {
+  const price = Number(entry.price) || 0;
+  if (!entry.input) return [price, price];
+  const counts = IMAGE_FIELDS.map((field) => files(field));
+  return [0, 1].map((end) => price + entry.input * counts.reduce((sum, count) => sum + count[end], 0));
+}
+
+// What the badge says "from" for an option: with a price for input images, all the run's files and images count.
+function lowestPrice(entry, values, files) {
+  if (entry.method === "per-output-file" && entry.input) return filePrice(entry, files)[0] * outputCount(values);
+  return Number(entry.price) || 0;
+}
+
+function optionLabel(entry, values, files, promptText) {
   const price = Number(entry.price) || 0;
   // Wiro's price methods, each with the words Wiro shows after its price.
   switch (entry.method) {
     case "per-run":
       return `${usd(price)} per run`;
     case "per-output-file": {
-      const key = COUNT_KEYS.find((k) => Number(lookup(values, k)) > 1);
-      const count = key ? Number(lookup(values, key)) : 1;
-      return count > 1 ? `${usd(price * count)} per run` : `${usd(price)} per output file`;
+      const [least, most] = filePrice(entry, files);
+      const count = outputCount(values);
+      if (most > least) return `from ${usd(least * count)}`;
+      return count > 1 ? `${usd(least * count)} per run` : `${usd(least)} per output file`;
     }
     case "per-run-second":
       return `${usd(price)} per second of run time`;
