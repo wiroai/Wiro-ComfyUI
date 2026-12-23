@@ -13,6 +13,7 @@ from wiro_comfyui.client import (
     WiroTimeout,
     ensure_success,
     parse_model,
+    read_charge,
     resolve_credentials,
     wait_for_task,
 )
@@ -188,6 +189,33 @@ def test_wait_tolerates_a_few_poll_errors(fake_session):
     client, _ = make_client(fake_session, {"Task/Detail": detail_route([requests.ConnectionError("x")])})
     with pytest.raises(WiroError):
         wait_for_task(client, RUN, timeout=100, sleep=clock.sleep, clock=clock, max_poll_errors=3)
+
+
+def test_read_charge_waits_for_the_booking():
+    done = {"status": "task_postprocess_end", "totalcost": "0.15", "chargedcost": None}
+
+    class Client:
+        def __init__(self, *charges):
+            self.charges, self.reads = list(charges), 0
+
+        def task_detail(self, token, timeout):
+            assert (token, timeout) == ("tok", 3), "a read that hangs must not hold the result"
+            self.reads += 1
+            charge = self.charges.pop(0) if self.charges else None
+            if charge == "down":
+                raise WiroError("HTTP 502")
+            return {**done, "chargedcost": charge}
+
+    def read(client, task=done, **options):
+        return read_charge(client, task, "tok", sleep=lambda _seconds: None, **options), client.reads
+
+    task, reads = read(Client(None, "down", "0.06"))
+    assert (task["chargedcost"], reads) == ("0.06", 3)
+    task, reads = read(Client())
+    assert (task["chargedcost"], reads) == (None, 5)
+    assert read(Client(), {**done, "chargedcost": "0"})[1] == 0
+    client = Client()
+    assert read(client, should_stop=lambda: client.reads == 2) == (done, 2), "Cancel ends the wait"
 
 
 def test_wait_timeout(fake_session):

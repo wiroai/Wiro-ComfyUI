@@ -36,10 +36,13 @@ class TaskResult:
 
     @property
     def cost(self) -> Optional[float]:
-        try:
-            return float(self.task.get("totalcost"))
-        except (TypeError, ValueError):
-            return None
+        """What the wallet paid, or the list price while the charge is not booked."""
+        for key in ("chargedcost", "totalcost"):
+            try:
+                return float(self.task.get(key))
+            except (TypeError, ValueError):
+                continue
+        return None
 
     def llm_text(self) -> str:
         """The answer text of an LLM task.

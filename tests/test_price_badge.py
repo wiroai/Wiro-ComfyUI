@@ -55,13 +55,13 @@ def gpt_image(price: float, image_price: float) -> dict:
     })
 
 
-def badges(models: list, specs: list) -> list:
+def badges(models: list, specs: list, discounts: bool = True, **options) -> list:
     node = shutil.which("node")
     if node is None:
         if os.environ.get("CI"):
             pytest.fail("Node.js is needed to test the price badge")
         pytest.skip("Node.js is not installed")
-    data = {"prices": price_tables(models, [], nodes.FIXED_NODE_MODELS), "nodes": specs}
+    data = {"prices": price_tables(models, [], nodes.FIXED_NODE_MODELS, discounts), "nodes": specs, **options}
     done = subprocess.run([node, os.path.join(HERE, "price_badge.mjs")], input=json.dumps(data),
                           capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
@@ -343,6 +343,61 @@ def test_badge_in_dollars(node, expected):
 ])
 def test_each_input_image_adds_to_every_output_file(price, image_price, typed, expected):
     assert badges([gpt_image(price, image_price)], [spec("WiroRunModel", GPT, typed=typed)]) == [expected]
+
+
+def test_badge_takes_the_discount_off():
+    offer = {**gpt_image(0.025, 0.01), "discount": 60}
+    three = spec("WiroRunModel", GPT, typed={"inputImage": ["a.png", "b.png"], "samples": 3})
+    unsure = spec("WiroRunModel", GPT, {"image": LIVE})
+    assert badges([offer], [three, unsure]) == ["$0.054 per run (60% off)", "from $0.014 (60% off)"]
+    # An old copy of the catalog: the discount may have ended, so the list price shows.
+    assert badges([offer], [three, unsure], discounts=False) == ["$0.135 per run", "from $0.035"]
+
+
+def test_an_open_page_asks_for_the_prices_again():
+    model = gpt_image(0.025, 0.01)
+    on, over = "$0.01 per output file (60% off)", "$0.025 per output file"
+
+    def served(discount, current: bool = True) -> dict:
+        return {**price_tables([{**model, "discount": discount}], [], {}, current), "current": current}
+
+    later = [
+        (59, served(None)),  # the discount has ended, and the page keeps its prices for an hour
+        (2, served(None)),
+        (61, served(60, current=False)),  # the server's copy is old: list prices, and it fetches a new one
+        (0.4, served(60)),
+        (0.2, served(60)),
+    ]
+    assert badges([{**model, "discount": 60}], [spec("WiroRunModel", GPT)], later=later) == [
+        [on, on, 1], [on, over, 2], [over, over, 3], [over, over, 3], [over, on, 4],
+    ]
+
+
+@pytest.mark.parametrize(("priced", "discount", "expected"), [
+    ({"dynamicprice": "", "approximatelycost": 0.0024}, 50, "~$0.0012 per run (50% off)"),
+    ({"dynamicprice": "", "quegroupcps": "0.0006"}, "50", "$0.0003 per second of run time (50% off)"),
+    ({"dynamicprice": [{"price": 0.0004, "priceMethod": "per-input-video-second"}]}, 50,
+     "$0.0002 per second of input video (50% off)"),
+    ({"dynamicprice": [{"price": 0, "priceMethod": "reported-price"}]}, 50, "price set when the run ends (50% off)"),
+    ({"dynamicprice": [{"price": 0, "priceMethod": "reported-price"}]}, 100, "free (100% off)"),
+    ({"dynamicprice": "", "approximatelycost": 0.0024}, 100, "free (100% off)"),
+    ({"dynamicprice": [{"price": 0.06, "priceMethod": "per-run"}]}, None, "$0.06 per run"),
+])
+def test_badge_of_a_discounted_model(priced, discount, expected):
+    model = catalog.compact_model({"cleanslugowner": "wiro", "cleanslugproject": "offer", "discount": discount, **priced})
+    assert badges([model], [spec("WiroRunModel", "wiro/offer")]) == [expected]
+
+
+@pytest.mark.parametrize(("sizes", "expected"), [
+    ("1024x1024;1920x1080;1080x1920", "$0.177 per run"),
+    ("1200x628, 1080x1080,", "$0.118 per run"),
+    (["1200x628", "1080x1080"], "$0.118 per run"),
+    ("1200x628", "$0.059 per output file"),
+])
+def test_smart_resize_makes_one_file_for_each_size(sizes, expected):
+    model = catalog.compact_model({"cleanslugowner": "wiro", "cleanslugproject": "smart-resize",
+                                   "dynamicprice": [{"price": 0.059, "priceMethod": "per-output-file"}]})
+    assert badges([model], [spec("WiroRunModel", "wiro/smart-resize", typed={"targetSizes": sizes})]) == [expected]
 
 
 def test_badge_is_the_bill_for_every_way_to_connect_input_images():

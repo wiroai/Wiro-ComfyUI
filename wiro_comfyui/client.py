@@ -221,8 +221,8 @@ class WiroClient:
             raise WiroError("Wiro accepted the run but returned no task token.")
         return body
 
-    def task_detail(self, token: str) -> dict:
-        body = self.post("Task/Detail", json_body={"tasktoken": token})
+    def task_detail(self, token: str, *, timeout: Optional[float] = None) -> dict:
+        body = self.post("Task/Detail", json_body={"tasktoken": token}, timeout=timeout)
         tasks = body.get("tasklist") or []
         if not tasks or not isinstance(tasks[0], dict):
             raise WiroError("Task/Detail returned no task.")
@@ -316,6 +316,24 @@ def wait_for_task(
             )
         # Poll every few seconds, a little slower for long video jobs.
         sleep(poll_interval if elapsed < 120 else poll_interval * 2)
+
+
+def read_charge(client: WiroClient, task: dict, token: str, *, reads: int = 5,
+                should_stop: Optional[Callable[[], bool]] = None,
+                sleep: Callable[[float], None] = time.sleep) -> dict:
+    """A finished task with what Wiro charged for it (chargedcost), which is booked a moment
+    after the task ends. totalcost is the list price, so the two differ only with a discount."""
+    for _ in range(reads):
+        if task.get("chargedcost") not in (None, "") or (should_stop is not None and should_stop()):
+            break
+        sleep(1)
+        try:
+            current = client.task_detail(token, timeout=3)
+        except WiroError:
+            continue
+        if current.get("status") == task.get("status"):
+            task = current
+    return task
 
 
 def ensure_success(task: dict) -> None:

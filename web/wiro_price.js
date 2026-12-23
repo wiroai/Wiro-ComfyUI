@@ -1,8 +1,8 @@
 // Shows a Wiro node's price on its title bar before it runs, and what the
 // run cost afterwards. Prices come from the Wiro AI catalog (the model's
 // pricing tiers for the selected settings), served by this pack at
-// /wiro/prices. The figures are list prices in USD; the cost after a run is
-// the amount Wiro reported for that task.
+// /wiro/prices. The figures are in USD, after a discount that is open to
+// everyone; the cost after a run is the amount Wiro reported for that task.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
@@ -14,12 +14,25 @@ const IMAGE_FIELDS = ["inputImage", "inputImageUrl", "inputImageMultiple", "inpu
 const FILE_SETTINGS = ["parameters", "image_field", "image_2_field", "audio_field", "video_field"];
 const MUTED = 2;
 const BYPASSED = 4;
+// A page can stay open for days and a discount can end on any of them, so the prices are asked for again
+// every hour. While the server has only an old copy of the catalog (current: false), the page asks sooner,
+// each time after twice as long.
+const PRICES_LAST_MS = 3600 * 1000;
+const FIRST_WAIT_MS = 30 * 1000;
 let prices = null;
+let wait = FIRST_WAIT_MS;
+let askAt = 0;
 
 async function loadPrices() {
+  askAt = Date.now() + wait;
+  wait = Math.min(wait * 2, PRICES_LAST_MS);
   try {
     const response = await api.fetchApi("/wiro/prices");
-    if (response.ok) prices = await response.json();
+    if (!response.ok) return;
+    prices = await response.json();
+    if (prices.current === false) return;
+    wait = FIRST_WAIT_MS;
+    askAt = Date.now() + PRICES_LAST_MS;
   } catch (error) {
     console.warn("[Wiro] could not load prices", error);
   }
@@ -130,6 +143,13 @@ function openInputs(entry, values, files) {
 
 export function priceLabel(info, values, files, promptText = "") {
   if (!info) return "";
+  // The amounts are after the discount already. At 100% a run is free.
+  if (info.discount === 100) return "free (100% off)";
+  const label = modelLabel(info, values, files, promptText);
+  return label && info.discount ? `${label} (${info.discount}% off)` : label;
+}
+
+function modelLabel(info, values, files, promptText) {
   const entries = info.price ?? [];
   if (!entries.length) {
     // Priced by processing time: Wiro's typical cost per run, else the rate.
@@ -154,10 +174,18 @@ export function priceLabel(info, values, files, promptText = "") {
   return amounts.length ? `from ${usd(Math.min(...amounts))}` : "";
 }
 
-// The number of output files the settings ask for.
+// The number of output files the settings ask for: their count, or one for each size of Smart Resize.
+// Wan 2.7 Image makes at most 4 images while enableSequential is off.
 function outputCount(values) {
   const key = COUNT_KEYS.find((k) => Number(lookup(values, k)) > 1);
-  return key ? Math.floor(Number(lookup(values, key))) : 1;
+  if (key) {
+    const sequential = lookup(values, "enableSequential");
+    const asked = Math.floor(Number(lookup(values, key)));
+    return sequential !== undefined && String(sequential) !== "true" ? Math.min(asked, 4) : asked;
+  }
+  const sizes = lookup(values, "targetSizes") ?? "";
+  const listed = Array.isArray(sizes) ? sizes : String(sizes).split(/[;,]/);
+  return Math.max(1, listed.filter((size) => String(size).trim()).length);
 }
 
 // The price of one output file, as [at least, at most]: each input image adds entry.input to it.
@@ -251,6 +279,7 @@ function attach(node) {
   const Badge = window.LGraphBadge;
   if (!Badge || !Array.isArray(node.badges)) return;
   node.badges.push(() => {
+    if (Date.now() > askAt) loadPrices().then(() => app.canvas?.setDirty?.(true, true));
     const text = badgeText(node);
     const paid = text.startsWith("paid");
     return new Badge({

@@ -6,7 +6,7 @@ import logging
 import threading
 from typing import Any, Optional
 
-from . import media
+from . import catalog, media
 from .client import (
     WiroClient,
     WiroCredentials,
@@ -14,6 +14,7 @@ from .client import (
     WiroInterrupted,
     ensure_success,
     parse_model,
+    read_charge,
     wait_for_task,
 )
 from .payload import Upload, build_run_request, file_params_from_tool, required_defaults_from_tool
@@ -149,6 +150,8 @@ def run_task(
         _raise_interrupt()
         raise
     ensure_success(task)
+    if (catalog.model(slug) or {}).get("discount"):
+        task = read_charge(client, task, str(run.get("socketaccesstoken") or ""), should_stop=_interrupted)
     result = read_task(task)
     cost = result.cost
     cost_text = f", ${cost:.4f}" if cost is not None else ""

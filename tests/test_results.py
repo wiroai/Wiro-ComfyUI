@@ -37,6 +37,13 @@ def test_read_image_task():
     assert not result.has_llm_output
 
 
+def test_the_cost_is_the_charge_once_it_is_booked():
+    assert read_task({**IMAGE_TASK, "chargedcost": "0.0024"}).cost == 0.0024
+    assert read_task({**IMAGE_TASK, "chargedcost": "0"}).cost == 0
+    assert read_task({**IMAGE_TASK, "chargedcost": None}).cost == 0.006
+    assert read_task({}).cost is None
+
+
 def test_read_llm_task():
     result = read_task(LLM_TASK)
     assert result.files == [] and result.has_llm_output

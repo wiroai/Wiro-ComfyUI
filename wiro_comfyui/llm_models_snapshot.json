@@ -140,6 +140,20 @@
   "max_tokens": 128000
  },
  {
+  "id": "claude/opus-5-6",
+  "name": "(Wiro) Claude Opus 5.6 (1M-context) Text Model",
+  "image": true,
+  "endpoints": [
+   "anthropic",
+   "chat",
+   "cursor",
+   "responses"
+  ],
+  "prompt": 4.6e-06,
+  "completion": 2.3e-05,
+  "max_tokens": 128000
+ },
+ {
   "id": "claude/sonnet-5",
   "name": "(Wiro) Claude Sonnet 5 for Coding and PDF Q&A",
   "image": true,
@@ -151,6 +165,20 @@
   ],
   "prompt": 2e-06,
   "completion": 1e-05,
+  "max_tokens": 128000
+ },
+ {
+  "id": "claude/sonnet-5-6",
+  "name": "(Wiro) Claude Sonnet 5.6 for Coding and PDF Q&A",
+  "image": true,
+  "endpoints": [
+   "anthropic",
+   "chat",
+   "cursor",
+   "responses"
+  ],
+  "prompt": 2.3e-06,
+  "completion": 1.15e-05,
   "max_tokens": 128000
  },
  {
@@ -261,8 +289,8 @@
    "cursor",
    "responses"
   ],
-  "prompt": 1.5e-06,
-  "completion": 7.5e-06,
+  "prompt": 7.5e-07,
+  "completion": 3.75e-06,
   "max_tokens": 65536
  },
  {
@@ -289,8 +317,8 @@
    "cursor",
    "responses"
   ],
-  "prompt": 1.5e-06,
-  "completion": 7.5e-06,
+  "prompt": 7.5e-07,
+  "completion": 3.75e-06,
   "max_tokens": 65536
  },
  {
@@ -350,8 +378,8 @@
   "max_tokens": 65536
  },
  {
-  "id": "google/gemini-4-argon",
-  "name": "(Wiro) Gemini 4 Argon by Google",
+  "id": "google/gemini-4-carbon",
+  "name": "(Wiro) Gemini 4 Carbon by Google",
   "image": true,
   "endpoints": [
    "anthropic",
@@ -364,8 +392,8 @@
   "max_tokens": 65536
  },
  {
-  "id": "google/gemini-4-carbon",
-  "name": "(Wiro) Gemini 4 Carbon by Google",
+  "id": "google/gemini-4-helium",
+  "name": "(Wiro) Gemini 4 Helium by Google",
   "image": true,
   "endpoints": [
    "anthropic",
@@ -373,8 +401,8 @@
    "cursor",
    "responses"
   ],
-  "prompt": 4e-06,
-  "completion": 2e-05,
+  "prompt": 1.725e-06,
+  "completion": 8.625e-06,
   "max_tokens": 65536
  },
  {
@@ -408,7 +436,7 @@
  {
   "id": "google/gemma-4-31b-it",
   "name": "(Wiro) Gemma 4 31B IT by Google",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -432,6 +460,20 @@
   "prompt": null,
   "completion": null,
   "max_tokens": 2048
+ },
+ {
+  "id": "meta/muse-glimmer-1-5-30b",
+  "name": "(Wiro) Muse Glimmer 1.5 30B",
+  "image": true,
+  "endpoints": [
+   "anthropic",
+   "chat",
+   "cursor",
+   "responses"
+  ],
+  "prompt": null,
+  "completion": null,
+  "max_tokens": 65536
  },
  {
   "id": "mistralai/mistral-7b-instruct-v0-3",
@@ -658,6 +700,20 @@
   "max_tokens": 128000
  },
  {
+  "id": "openai/gpt-6-3-astra",
+  "name": "(Wiro) GPT-6.3 Astra",
+  "image": true,
+  "endpoints": [
+   "anthropic",
+   "chat",
+   "cursor",
+   "responses"
+  ],
+  "prompt": 8e-06,
+  "completion": 4e-05,
+  "max_tokens": 128000
+ },
+ {
   "id": "openai/gpt-6-astra",
   "name": "(Wiro) GPT 6 Astra by OpenAI (Text + Vision)",
   "image": true,
@@ -856,7 +912,7 @@
  {
   "id": "qwen/qwen3-5-27b",
   "name": "(Wiro) Qwen3.5-27B LLM Chat Model",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -870,7 +926,7 @@
  {
   "id": "qwen/qwen3-5-27b-heretic",
   "name": "(Wiro) Qwen3.5-27B-heretic LLM Model",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -884,7 +940,7 @@
  {
   "id": "qwen/qwen3-5-4b",
   "name": "(Wiro) Qwen3.5-4B Language Model",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -898,7 +954,7 @@
  {
   "id": "qwen/qwen3-5-4b-heretic",
   "name": "(Wiro) Qwen3.5-4B Heretic",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -912,7 +968,7 @@
  {
   "id": "qwen/qwen3-5-9b",
   "name": "(Wiro) Qwen3.5-9B Language Model",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -926,7 +982,7 @@
  {
   "id": "qwen/qwen3-5-9b-heretic",
   "name": "(Wiro) Qwen3.5-9B-heretic LLM",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -940,7 +996,7 @@
  {
   "id": "qwen/qwen3-6-27b",
   "name": "(Wiro) Qwen3.6-27B: Dense VLM",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -954,7 +1010,7 @@
  {
   "id": "qwen/qwen3-8-27b",
   "name": "(Wiro) Qwen3.8-27B Chat Model",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -968,7 +1024,7 @@
  {
   "id": "qwen/qwen3-8-27b-obliterated",
   "name": "(Wiro) Qwen 3.8 27B Obliterated",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -982,7 +1038,7 @@
  {
   "id": "qwen/qwen3-8-27b-uncensored",
   "name": "(Wiro) Qwen 3.8 27B Uncensored",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -996,7 +1052,7 @@
  {
   "id": "qwen/qwen4-35b-a3b-obliterated",
   "name": "(Wiro) Qwen4 35B-A3B Obliterated",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -1010,7 +1066,7 @@
  {
   "id": "qwen/qwen4-35b-a3b-uncensored",
   "name": "(Wiro) Qwen4 35B-A3B Uncensored",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -1038,7 +1094,7 @@
  {
   "id": "sensenova/sensenova-loop-9b",
   "name": "(Wiro) SenseNova Loop 9B",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
@@ -1052,7 +1108,7 @@
  {
   "id": "thinkingmachines/inkling-2-mini",
   "name": "(Wiro) Inkling 2 Mini",
-  "image": false,
+  "image": true,
   "endpoints": [
    "anthropic",
    "chat",
