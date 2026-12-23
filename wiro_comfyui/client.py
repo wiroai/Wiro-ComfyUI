@@ -259,8 +259,13 @@ class WiroClient:
             raise WiroError("File/Upload returned no URL.")
         return str(url)
 
-    def tool_detail(self, owner: str, project: str) -> dict:
-        body = self.post("Tool/Detail", json_body={"slugowner": owner, "slugproject": project})
+    def workflow_run(self, token: str, *, timeout: Optional[float] = None) -> dict:
+        """The run's own record from Workflow/RunDetail, without its steps."""
+        body = self.post("Workflow/RunDetail", json_body={"workflowtoken": token}, timeout=timeout)
+        return body.get("workflowrun") or {}
+
+    def tool_detail(self, owner: str, project: str, *, timeout: Optional[float] = None) -> dict:
+        body = self.post("Tool/Detail", json_body={"slugowner": owner, "slugproject": project}, timeout=timeout)
         tools = body.get("tool") or []
         if not tools or not isinstance(tools[0], dict):
             raise WiroError(f'Wiro has no model "{owner}/{project}".')
@@ -318,17 +323,26 @@ def wait_for_task(
         sleep(poll_interval if elapsed < 120 else poll_interval * 2)
 
 
-def read_charge(client: WiroClient, task: dict, token: str, *, reads: int = 5,
+def has_discount(client: WiroClient, owner: str, project: str) -> bool:
+    """Whether this account has a discount on the model: its own, or the one open to everyone."""
+    try:
+        return float(client.tool_detail(owner, project, timeout=3).get("discount") or 0) > 0
+    except (WiroError, TypeError, ValueError):
+        return False
+
+
+def read_charge(detail: Callable[..., dict], task: dict, token: str, *, reads: int = 5,
                 should_stop: Optional[Callable[[], bool]] = None,
                 sleep: Callable[[float], None] = time.sleep) -> dict:
-    """A finished task with what Wiro charged for it (chargedcost), which is booked a moment
-    after the task ends. totalcost is the list price, so the two differ only with a discount."""
+    """A finished task or workflow run with what Wiro charged for it (chargedcost), which is booked a
+    moment after it ends. totalcost is the list price, so the two differ only with a discount.
+    detail reads the record again: client.task_detail or client.workflow_run."""
     for _ in range(reads):
         if task.get("chargedcost") not in (None, "") or (should_stop is not None and should_stop()):
             break
         sleep(1)
         try:
-            current = client.task_detail(token, timeout=3)
+            current = detail(token, timeout=3)
         except WiroError:
             continue
         if current.get("status") == task.get("status"):

@@ -1,8 +1,8 @@
 // Runs web/wiro_price.js outside ComfyUI, for test_price_badge.py. Reads the price tables and a list of nodes
 // as JSON on stdin and prints each node's badge text. With `cost` and `connect` on a node, it prints the badge
-// after a run that cost that much, and then with those inputs connected too. With `later`, a list of minutes and
-// the price tables the server has by then, it prints the first node's badge as it is drawn at that moment and as
-// it is drawn next, and how often the page has asked for prices.
+// after a run that cost that much, and then with those inputs connected too. `listed` marks that cost as the list
+// price. With `later`, a list of minutes and the price tables the server has by then, it prints the first node's
+// badge as it is drawn at that moment and as it is drawn next, and how often the page has asked for prices.
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,7 +55,7 @@ try {
     const text = () => node.badges[0]().text;
     if (spec.cost === undefined) return text();
     app.graph = { getNodeById: () => node };
-    api.executed({ detail: { node: 1, output: { wiro_cost: [String(spec.cost)] } } });
+    api.executed({ detail: { node: 1, output: { wiro_cost: [String(spec.cost)], wiro_list_price: spec.listed && [true] } } });
     const paid = text();
     Object.assign(node, makeNode({ ...spec, inputs: { ...spec.inputs, ...spec.connect } }), { badges: node.badges });
     return [paid, text()];

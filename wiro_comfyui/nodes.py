@@ -223,6 +223,8 @@ def cost_ui(result) -> dict:
     ui = {"wiro_task": [result.task_id]}
     if result.cost is not None:
         ui["wiro_cost"] = [f"{result.cost:.6f}"]
+    if result.at_list_price:
+        ui["wiro_list_price"] = [True]
     return ui
 
 

@@ -207,7 +207,7 @@ def test_read_charge_waits_for_the_booking():
             return {**done, "chargedcost": charge}
 
     def read(client, task=done, **options):
-        return read_charge(client, task, "tok", sleep=lambda _seconds: None, **options), client.reads
+        return read_charge(client.task_detail, task, "tok", sleep=lambda _seconds: None, **options), client.reads
 
     task, reads = read(Client(None, "down", "0.06"))
     assert (task["chargedcost"], reads) == ("0.06", 3)

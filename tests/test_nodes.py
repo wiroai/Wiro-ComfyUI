@@ -2,10 +2,11 @@ import os
 import re
 
 import pytest
+import requests
 import torch
 
-from wiro_comfyui import keystore, media, nodes, runner
-from wiro_comfyui.client import WiroCredentials, WiroError
+from wiro_comfyui import catalog, keystore, media, nodes, runner
+from wiro_comfyui.client import WiroCredentials, WiroError, read_charge
 from wiro_comfyui.version import __version__
 from helpers import blocked
 
@@ -121,15 +122,19 @@ def test_api_key_node(monkeypatch):
 class FakeWiro:
     """Stands in for the Wiro API: one task that finishes on the second poll."""
 
-    def __init__(self, fake_session, outputs, tool_params=None):
+    def __init__(self, fake_session, outputs, tool_params=None, charges=()):
         self.polls = 0
         task = {"id": "77", "socketaccesstoken": "tok", "pexit": "0", "totalcost": "0.006",
-                "elapsedseconds": "4.0000", "outputs": outputs, "debugoutput": ""}
+                "elapsedseconds": "4.0000", "outputs": outputs, "debugoutput": "", **({"totalcost": "0.15"} if charges else {})}
+        charges = list(charges)
 
         def detail(call):
             self.polls += 1
             status = "task_postprocess_end" if self.polls >= 2 else "task_start"
-            return {"result": True, "tasklist": [{**task, "status": status}]}
+            charge = {}
+            if charges and self.polls >= 2:
+                charge = {"chargedcost": charges.pop(0) if len(charges) > 1 else charges[0]}
+            return {"result": True, "tasklist": [{**task, "status": status, **charge}]}
 
         self.session = fake_session({
             "Tool/Detail": {"result": True, "tool": [{"parameters": [{"items": tool_params or []}]}]},
@@ -184,6 +189,35 @@ def test_run_model_node_image(monkeypatch, fake_session, png_bytes):
     run_call = fake_run_route(wiro.session)
     # samples is required on the model and was left out, so its default is sent.
     assert run_call["json"] == {"quality": "low", "prompt": "a red fox", "samples": 1}
+
+
+@pytest.mark.parametrize(("discount", "charges", "cost", "reads"), [
+    (60, [None, "0.06"], {"wiro_cost": ["0.060000"]}, 3),
+    (60, [None], {"wiro_cost": ["0.150000"], "wiro_list_price": [True]}, 7),  # not booked in time
+    (60, ["0.06"], {"wiro_cost": ["0.060000"]}, 2),
+    (None, [None], {"wiro_cost": ["0.150000"]}, 2),  # without a discount nothing waits for the charge
+    ("down", [None], {"wiro_cost": ["0.150000"]}, 2),
+])
+def test_the_cost_of_a_run_is_what_this_account_paid(monkeypatch, fake_session, discount, charges, cost, reads):
+    catalog.set_for_tests([])  # the discount is the account's own, and the slug is typed as on the model's page
+    asked = []
+
+    def tool(call):
+        asked.append((call["json"], call["headers"]["x-api-key"]))
+        # The first read is for the parameters.
+        if discount == "down" and len(asked) > 1:
+            return requests.ConnectionError("x")
+        return {"result": True, "tool": [{"parameters": [], "discount": discount}]}
+
+    wiro = FakeWiro(fake_session, [], charges=charges)
+    wiro.session.routes = {"Run/wiro/MiniMax-H3-Turbo": {"result": True, "taskid": "77", "socketaccesstoken": "tok"},
+                           **wiro.session.routes, "Tool/Detail": tool}
+    wiro.install(monkeypatch)
+    monkeypatch.setitem(read_charge.__kwdefaults__, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(runner, "_info_cache", {})
+    out = nodes.WiroRunModel().run("wiro/MiniMax-H3-Turbo", "a fox", "{}", wiro_auth=WiroCredentials(KEY))
+    assert out["ui"] == {"wiro_task": ["77"], **cost} and wiro.polls == reads
+    assert all(call == ({"slugowner": "wiro", "slugproject": "MiniMax-H3-Turbo"}, KEY) for call in asked)
 
 
 def test_run_model_node_uploads_image_to_detected_field(monkeypatch, fake_session, png_bytes):

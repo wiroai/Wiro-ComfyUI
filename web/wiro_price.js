@@ -269,7 +269,7 @@ function signature(node) {
 
 function badgeText(node) {
   const paid = node.__wiroPaid;
-  if (paid && paid.signature === signature(node)) return `paid ${usd(paid.cost)}`;
+  if (paid && paid.signature === signature(node)) return `${paid.listed ? "list price" : "paid"} ${usd(paid.cost)}`;
   return estimate(node);
 }
 
@@ -297,7 +297,9 @@ api.addEventListener("executed", (event) => {
   if (!Number.isFinite(cost)) return;
   const node = app.graph?.getNodeById?.(detail.display_node ?? detail.node);
   if (!node) return;
-  node.__wiroPaid = { cost, signature: signature(node) };
+  // Wiro had not booked the charge yet, and with a discount it is lower than this.
+  const listed = Boolean(detail.output?.wiro_list_price?.[0]);
+  node.__wiroPaid = { cost, listed, signature: signature(node) };
   node.setDirtyCanvas?.(true, true);
 });
 

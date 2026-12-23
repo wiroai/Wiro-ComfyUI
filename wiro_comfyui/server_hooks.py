@@ -88,7 +88,8 @@ def _model_prices(model: dict, discounts: bool = True) -> dict:
     prices = {"price": options, "cps": off(model.get("cps")), "approx": off(model.get("approx"))}
     if discount:
         prices["discount"] = discount
-    named = {key for option in options for key in option["inputs"]}
+    # The settings the options name, and the one that limits how many images Wan 2.7 Image makes.
+    named = {key for option in options for key in option["inputs"]} | {"enableSequential"}
     defaults = {p["id"]: p["default"] for p in model.get("params") or [] if p["id"] in named and p.get("default")}
     if defaults:
         prices["defaults"] = defaults  # what Wiro AI fills in for a setting the run leaves out

@@ -6,13 +6,14 @@ import logging
 import threading
 from typing import Any, Optional
 
-from . import catalog, media
+from . import media
 from .client import (
     WiroClient,
     WiroCredentials,
     WiroError,
     WiroInterrupted,
     ensure_success,
+    has_discount,
     parse_model,
     read_charge,
     wait_for_task,
@@ -150,11 +151,15 @@ def run_task(
         _raise_interrupt()
         raise
     ensure_success(task)
-    if (catalog.model(slug) or {}).get("discount"):
-        task = read_charge(client, task, str(run.get("socketaccesstoken") or ""), should_stop=_interrupted)
+    pending = task.get("chargedcost") in (None, "") and has_discount(client, owner, project)
+    if pending:
+        task = read_charge(client.task_detail, task, str(run.get("socketaccesstoken") or ""), should_stop=_interrupted)
     result = read_task(task)
+    result.at_list_price = pending and task.get("chargedcost") in (None, "")
     cost = result.cost
     cost_text = f", ${cost:.4f}" if cost is not None else ""
+    if cost_text and result.at_list_price:
+        cost_text += " list price"
     elapsed = task.get("elapsedseconds")
     elapsed_text = f" in {float(elapsed):.0f} s" if _is_number(elapsed) else ""
     log.info("[Wiro] %s: task %s done%s%s (%s)", slug, task_id, elapsed_text, cost_text, result.summary())

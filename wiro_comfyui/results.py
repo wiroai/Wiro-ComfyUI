@@ -22,6 +22,7 @@ class TaskResult:
     task: dict
     files: list = field(default_factory=list)
     has_llm_output: bool = False
+    at_list_price: bool = False  # the charge can be lower than cost, and was not booked in time
 
     def of_kind(self, kind: str) -> list:
         return [f for f in self.files if f.kind == kind]
