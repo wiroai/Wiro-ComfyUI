@@ -1,8 +1,8 @@
 // Shows a Wiro node's price on its title bar before it runs, and what the
 // run cost afterwards. Prices come from the Wiro AI catalog (the model's
 // pricing tiers for the selected settings), served by this pack at
-// /wiro/prices. The figures are list prices in USD; the cost after a run is
-// the amount Wiro reported for that task.
+// /wiro/prices. The figures are in USD, after a discount that is open to
+// everyone; the cost after a run is the amount Wiro reported for that task.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
@@ -130,6 +130,13 @@ function openInputs(entry, values, files) {
 
 export function priceLabel(info, values, files, promptText = "") {
   if (!info) return "";
+  // The amounts are after the discount already. At 100% a run is free.
+  if (info.discount === 100) return "free (100% off)";
+  const label = modelLabel(info, values, files, promptText);
+  return label && info.discount ? `${label} (${info.discount}% off)` : label;
+}
+
+function modelLabel(info, values, files, promptText) {
   const entries = info.price ?? [];
   if (!entries.length) {
     // Priced by processing time: Wiro's typical cost per run, else the rate.
@@ -154,10 +161,18 @@ export function priceLabel(info, values, files, promptText = "") {
   return amounts.length ? `from ${usd(Math.min(...amounts))}` : "";
 }
 
-// The number of output files the settings ask for.
+// The number of output files the settings ask for: their count, or one for each size of Smart Resize.
+// Wan 2.7 Image makes at most 4 images while enableSequential is off.
 function outputCount(values) {
   const key = COUNT_KEYS.find((k) => Number(lookup(values, k)) > 1);
-  return key ? Math.floor(Number(lookup(values, key))) : 1;
+  if (key) {
+    const sequential = lookup(values, "enableSequential");
+    const asked = Math.floor(Number(lookup(values, key)));
+    return sequential !== undefined && String(sequential) !== "true" ? Math.min(asked, 4) : asked;
+  }
+  const sizes = lookup(values, "targetSizes") ?? "";
+  const listed = Array.isArray(sizes) ? sizes : String(sizes).split(/[;,]/);
+  return Math.max(1, listed.filter((size) => String(size).trim()).length);
 }
 
 // The price of one output file, as [at least, at most]: each input image adds entry.input to it.

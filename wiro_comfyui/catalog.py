@@ -3,8 +3,9 @@
 At startup the nodes read the last saved copy of the catalog (or the copy
 shipped with the pack), so ComfyUI starts at once even offline. A background
 thread then fetches the live catalog from the public Tool/List endpoint and
-saves it; ComfyUI rebuilds node menus whenever the browser loads, so new
-models show up after a page reload, with no update of the pack.
+saves it, and does so again when the browser loads and the copy is old.
+ComfyUI rebuilds node menus whenever the browser loads, so new models show up
+after a page reload, with no update of the pack.
 
 The LLM gateway's model list (https://llm.wiro.ai/v1/models) is handled the
 same way.
@@ -31,8 +32,9 @@ REFRESH_AFTER = 6 * 3600  # seconds before a saved copy is fetched again
 # Bump when the saved records change: their shape, their price method ids, or the catalog fields they
 # are built from. Older files are ignored. 4: max_files comes from maxinputlength; a 1.1.1 install that
 # runs after Wiro's rename saves max_files None for every file field. 5: multiselect settings are kept
-# (a 1.2.1 file has none, so a required one such as a TTS voice was never sent).
-CACHE_FORMAT = 5
+# (a 1.2.1 file has none, so a required one such as a TTS voice was never sent). 6: a model's discount is
+# kept.
+CACHE_FORMAT = 6
 CATALOG_CACHE = f"catalog-v{CACHE_FORMAT}.json"
 LLM_CACHE = f"llm-models-v{CACHE_FORMAT}.json"
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +56,8 @@ _by_slug: dict = {}
 _llm_models: list = []
 _version = 0
 _started = False
+_refreshing = False
+_fetched = {"catalog": 0.0, "llm": 0.0}  # when each copy in memory was fetched; 0: it shipped with the pack
 
 
 # ---------------------------------------------------------------- shaping
@@ -149,6 +153,7 @@ def compact_model(tool: dict) -> Optional[dict]:
                 params.append(entry)
     stats = tool.get("taskstat") or {}
     approx = _number(tool.get("approximatelycost"))
+    discount = _number(tool.get("discount"))
     return {
         "slug": f"{owner}/{project}",
         "title": _clean_text(tool.get("title")),
@@ -157,6 +162,7 @@ def compact_model(tool: dict) -> Optional[dict]:
         # GPU-time models: price per second, and Wiro's typical cost per run
         "cps": _number(tool.get("cps")) or _number(tool.get("quegroupcps")) or None,
         "approx": round(approx, 6) if approx and approx > 0 else None,
+        "discount": discount if discount and 0 < discount <= 100 else None,  # in percent, for everyone
         "price": _price_list(tool.get("dynamicprice")),
         "params": params,
     }
@@ -256,18 +262,20 @@ def _load(name: str, snapshot: str) -> tuple:
         return [], None
 
 
-def _set_models(models: list) -> None:
+def _set_models(models: list, fetched: float = 0) -> None:
     global _models, _by_slug, _version
     with _lock:
         _models = models
         _by_slug = {m["slug"]: m for m in models}
+        _fetched["catalog"] = fetched
         _version += 1
 
 
-def _set_llm_models(models: list) -> None:
+def _set_llm_models(models: list, fetched: float = 0) -> None:
     global _llm_models, _version
     with _lock:
         _llm_models = models
+        _fetched["llm"] = fetched
         _version += 1
 
 
@@ -276,11 +284,11 @@ def _refresh(kind: str) -> None:
     try:
         if kind == "catalog":
             models = fetch_catalog()
-            _set_models(models)
+            _set_models(models, time.time())
             name = CATALOG_CACHE
         else:
             models = fetch_llm_models()
-            _set_llm_models(models)
+            _set_llm_models(models, time.time())
             name = LLM_CACHE
         if folder:
             _write_json(os.path.join(folder, name), models)
@@ -297,15 +305,36 @@ def start() -> None:
             return
         _started = True
     models, age = _load(CATALOG_CACHE, SNAPSHOT)
-    _set_models(models)
+    _set_models(models, 0 if age is None else time.time() - age)
     llm, llm_age = _load(LLM_CACHE, LLM_SNAPSHOT)
-    _set_llm_models(llm)
-    stale = [k for k, a in (("catalog", age), ("llm models", llm_age)) if a is None or a > REFRESH_AFTER]
-    if stale:
-        def run():
-            for kind in stale:
-                _refresh("catalog" if kind == "catalog" else "llm")
-        threading.Thread(target=run, name="wiro-catalog-refresh", daemon=True).start()
+    _set_llm_models(llm, 0 if llm_age is None else time.time() - llm_age)
+    refresh_old()
+
+
+def is_current() -> bool:
+    """Whether the catalog in memory is a recent one. A discount can end on any day, so an old copy's
+    discounts are not shown."""
+    return time.time() - _fetched["catalog"] <= REFRESH_AFTER
+
+
+def refresh_old() -> None:
+    """Fetch the copies older than REFRESH_AFTER again in the background."""
+    global _refreshing
+    with _lock:
+        old = [kind for kind, fetched in _fetched.items() if time.time() - fetched > REFRESH_AFTER]
+        if _refreshing or not old:
+            return
+        _refreshing = True
+
+    def run():
+        global _refreshing
+        try:
+            for kind in old:
+                _refresh(kind)
+        finally:
+            _refreshing = False
+
+    threading.Thread(target=run, name="wiro-catalog-refresh", daemon=True).start()
 
 
 def models() -> list:

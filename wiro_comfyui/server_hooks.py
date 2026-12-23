@@ -48,7 +48,9 @@ def register() -> None:
         from . import catalog
         from .nodes import FIXED_NODE_MODELS
 
-        return web.json_response(price_tables(catalog.models(), catalog.llm_models(), FIXED_NODE_MODELS))
+        tables = price_tables(catalog.models(), catalog.llm_models(), FIXED_NODE_MODELS, catalog.is_current())
+        catalog.refresh_old()  # for the next page load
+        return web.json_response(tables)
 
     _registered = True
 
@@ -71,11 +73,20 @@ def _file_inputs(model: dict) -> dict:
     return {**planned, **fixed, "WiroRunModel": run_model_file_inputs(model.get("params") or [])}
 
 
-def _model_prices(model: dict) -> dict:
+def _model_prices(model: dict, discounts: bool = True) -> dict:
+    """What the browser needs to show a model's price. The amounts are after the model's discount."""
+    discount = (model.get("discount") or 0) if discounts else 0
+
+    def off(amount):
+        return round(amount * (1 - discount / 100), 12) if discount and amount else amount
+
     # Wiro AI bills the option that fits a run and asks for the most files, the first in the
     # list on a tie. In this order that is the first one that fits.
-    options = sorted(model.get("price") or [], key=_files_asked, reverse=True)
-    prices = {"price": options, "cps": model.get("cps"), "approx": model.get("approx")}
+    options = [{**option, **{key: off(option[key]) for key in ("price", "extra", "input") if key in option}}
+               for option in sorted(model.get("price") or [], key=_files_asked, reverse=True)]
+    prices = {"price": options, "cps": off(model.get("cps")), "approx": off(model.get("approx"))}
+    if discount:
+        prices["discount"] = discount
     named = {key for option in options for key in option["inputs"]}
     defaults = {p["id"]: p["default"] for p in model.get("params") or [] if p["id"] in named and p.get("default")}
     if defaults:
@@ -87,9 +98,9 @@ def _model_prices(model: dict) -> dict:
     return prices
 
 
-def price_tables(models: list, llm_models: list, fixed: dict) -> dict:
+def price_tables(models: list, llm_models: list, fixed: dict, discounts: bool = True) -> dict:
     return {
-        "models": {m["slug"]: _model_prices(m) for m in models},
+        "models": {m["slug"]: _model_prices(m, discounts) for m in models},
         "llm": {m["id"]: {"prompt": m.get("prompt"), "completion": m.get("completion")} for m in llm_models},
         "fixed": dict(fixed),
     }

@@ -101,6 +101,11 @@ def test_gpu_priced_model_and_realtime_skip():
     assert catalog.compact_model({"cleanslugowner": "x"}) is None
 
 
+def test_a_discount_is_kept_in_percent():
+    kept = [catalog.compact_model(dict(TOOL, discount=value))["discount"] for value in (60, "12.5", 100, 0, None, "", 150)]
+    assert kept == [60, 12.5, 100, None, None, None, None]
+
+
 def test_compact_llm_model():
     model = catalog.compact_llm_model({
         "id": "openai/gpt-6-luna", "display_name": "(Wiro) GPT 6 Luna",
@@ -157,6 +162,7 @@ def test_a_cache_saved_before_the_rename_is_not_read(monkeypatch, tmp_path):
 
 def test_start_uses_the_snapshot_offline(monkeypatch):
     monkeypatch.setattr(catalog, "_started", False)
+    monkeypatch.setattr(catalog, "_refreshing", False)
     monkeypatch.setattr(catalog, "_cache_dir", lambda: None)
     started = []
     monkeypatch.setattr(catalog.threading, "Thread", lambda **kw: type("T", (), {"start": lambda self: started.append(kw)})())
@@ -166,3 +172,32 @@ def test_start_uses_the_snapshot_offline(monkeypatch):
     assert started  # a refresh was scheduled because the snapshot has no age
     catalog.start()  # idempotent
     assert len(started) == 1
+    assert not catalog.is_current()  # a discount may have ended since the pack shipped
+
+
+def test_an_old_copy_is_fetched_again_and_only_then(monkeypatch):
+    threads, fetched = [], []
+
+    class Thread:
+        def __init__(self, target, **_kwargs):
+            threads.append(target)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(catalog.threading, "Thread", Thread)
+    monkeypatch.setattr(catalog, "_refreshing", False)
+    monkeypatch.setattr(catalog, "_cache_dir", lambda: None)
+    monkeypatch.setattr(catalog, "fetch_catalog", lambda: fetched.append("catalog") or [catalog.compact_model(TOOL)])
+    now = catalog.time.time()
+    catalog._set_models([], now - catalog.REFRESH_AFTER - 1)
+    catalog._set_llm_models([], now)
+    assert not catalog.is_current()
+    catalog.refresh_old()
+    catalog.refresh_old()  # one at a time
+    assert len(threads) == 1
+    threads[0]()
+    assert fetched == ["catalog"] and catalog.is_current() and catalog.models()
+    catalog.refresh_old()  # nothing is old now
+    assert len(threads) == 1
+    catalog.set_for_tests([])
