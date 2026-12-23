@@ -413,7 +413,5 @@ class WiroRunWorkflow:
             result.llm_text() if result.has_llm_output else "",
             "\n".join(result.urls),
         )
-        ui = _ui(token, cost)
-        if at_list_price:
-            ui["wiro_list_price"] = [True]
+        ui = {**_ui(token, cost), "wiro_list_price": [at_list_price]}  # for every run, see nodes.cost_ui
         return {"ui": ui, "result": outputs}

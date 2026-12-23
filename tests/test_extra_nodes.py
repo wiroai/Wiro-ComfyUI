@@ -126,20 +126,20 @@ def test_run_workflow_node(monkeypatch, fake_session, png_bytes):
     images, video, audio, text, urls = out["result"]
     assert images.shape == (1, 6, 8, 3) and blocked(video) and blocked(audio)
     assert text == "A fox at night.\n\ntwo" and urls == "https://cdn1.wiro.ai/a.png"
-    assert out["ui"] == {"wiro_task": ["tok"], "wiro_cost": ["0.006200"]}
+    assert out["ui"] == {"wiro_task": ["tok"], "wiro_cost": ["0.006200"], "wiro_list_price": [False]}
     run_call = next(c for c in session.calls if c["url"].endswith("Workflow/Run"))
     assert run_call["json"] == {"slug": "test-a1B2c", "input": {"prompt": "night", "photo": "https://cdn1.wiro.ai/up/photo.png"}}
     upload = next(c for c in session.calls if c["url"].endswith("File/Upload"))
     assert upload["files"][0][0] == "file" and upload["files"][0][1][2] == "image/png"
 
 
-@pytest.mark.parametrize(("charges", "cost", "word", "reads"), [
-    ([None, None, "0.06"], {"wiro_cost": ["0.060000"]}, "$0.0600", 3),
-    ([None, "down", "0"], {"wiro_cost": ["0.000000"]}, "$0.000000", 3),
-    ([None], {"wiro_cost": ["0.150000"], "wiro_list_price": [True]}, "$0.1500 list price", 6),  # not booked in time
-    (["0.06"], {"wiro_cost": ["0.060000"]}, "$0.0600", 1),
+@pytest.mark.parametrize(("charges", "cost", "listed", "word", "reads"), [
+    ([None, None, "0.06"], "0.060000", False, "$0.0600", 3),
+    ([None, "down", "0"], "0.000000", False, "$0.000000", 3),
+    ([None], "0.150000", True, "$0.1500 list price", 6),  # not booked in time
+    (["0.06"], "0.060000", False, "$0.0600", 1),
 ])
-def test_a_workflow_costs_what_was_charged(monkeypatch, fake_session, charges, cost, word, reads):
+def test_a_workflow_costs_what_was_charged(monkeypatch, fake_session, charges, cost, listed, word, reads):
     asked = []
 
     def detail(call):
@@ -161,7 +161,7 @@ def test_a_workflow_costs_what_was_charged(monkeypatch, fake_session, charges, c
     shown = []
     monkeypatch.setattr(extra_nodes.runner, "send_progress", lambda _node, text: shown.append(text))
     out = extra_nodes.WiroRunWorkflow().run("test-a1B2c", "{}", wiro_auth=WiroCredentials(KEY))
-    assert out["ui"] == {"wiro_task": ["tok"], **cost} and len(asked) == reads
+    assert out["ui"] == {"wiro_task": ["tok"], "wiro_cost": [cost], "wiro_list_price": [listed]} and len(asked) == reads
     assert shown[-1] == f"test-a1B2c: done, {word}"
 
 

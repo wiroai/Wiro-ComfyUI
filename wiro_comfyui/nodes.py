@@ -220,11 +220,11 @@ class WiroRunModel:
 
 def cost_ui(result) -> dict:
     """UI data the browser extension uses to show what the run cost."""
-    ui = {"wiro_task": [result.task_id]}
+    # wiro_list_price is there for every run: ComfyUI joins the ui of a node that runs over a list by
+    # the keys of its first run, and fails the node when a later run does not have one of them.
+    ui = {"wiro_task": [result.task_id], "wiro_list_price": [result.at_list_price]}
     if result.cost is not None:
         ui["wiro_cost"] = [f"{result.cost:.6f}"]
-    if result.at_list_price:
-        ui["wiro_list_price"] = [True]
     return ui
 
 

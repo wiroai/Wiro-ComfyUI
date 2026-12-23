@@ -160,4 +160,4 @@ def test_v3_execute(comfy_io, monkeypatch, fake_session, png_bytes):
     assert calls == {"slug": "openai/gpt-image-2", "uploads": [],
                      "values": {"prompt": "a fox", "aspectRatio": "1:1", "seed": 3, "watermark": "false", "model": "fast"}}
     assert out.args[0].shape == (1, 6, 8, 3) and out.args[1] == "https://cdn1.wiro.ai/0.png"
-    assert out.ui == {"wiro_task": ["9"], "wiro_cost": ["0.006000"]}
+    assert out.ui == {"wiro_task": ["9"], "wiro_cost": ["0.006000"], "wiro_list_price": [False]}
