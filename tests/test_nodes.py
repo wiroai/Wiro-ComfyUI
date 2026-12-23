@@ -2,10 +2,12 @@ import os
 import re
 
 import pytest
+import requests
 import torch
 
-from wiro_comfyui import keystore, media, nodes, runner
-from wiro_comfyui.client import WiroCredentials, WiroError
+from wiro_comfyui import catalog, category_nodes, keystore, media, nodes, runner
+from wiro_comfyui.client import WiroCredentials, WiroError, read_charge
+from wiro_comfyui.results import read_task
 from wiro_comfyui.version import __version__
 from helpers import blocked
 
@@ -121,15 +123,19 @@ def test_api_key_node(monkeypatch):
 class FakeWiro:
     """Stands in for the Wiro API: one task that finishes on the second poll."""
 
-    def __init__(self, fake_session, outputs, tool_params=None):
+    def __init__(self, fake_session, outputs, tool_params=None, charges=()):
         self.polls = 0
         task = {"id": "77", "socketaccesstoken": "tok", "pexit": "0", "totalcost": "0.006",
-                "elapsedseconds": "4.0000", "outputs": outputs, "debugoutput": ""}
+                "elapsedseconds": "4.0000", "outputs": outputs, "debugoutput": "", **({"totalcost": "0.15"} if charges else {})}
+        charges = list(charges)
 
         def detail(call):
             self.polls += 1
             status = "task_postprocess_end" if self.polls >= 2 else "task_start"
-            return {"result": True, "tasklist": [{**task, "status": status}]}
+            charge = {}
+            if charges and self.polls >= 2:
+                charge = {"chargedcost": charges.pop(0) if len(charges) > 1 else charges[0]}
+            return {"result": True, "tasklist": [{**task, "status": status, **charge}]}
 
         self.session = fake_session({
             "Tool/Detail": {"result": True, "tool": [{"parameters": [{"items": tool_params or []}]}]},
@@ -176,7 +182,7 @@ def test_run_model_node_image(monkeypatch, fake_session, png_bytes):
 
     out = nodes.WiroRunModel().run(
         model="openai/gpt-image-2", prompt="a red fox", parameters='{"quality": "low"}')
-    assert out["ui"] == {"wiro_task": ["77"], "wiro_cost": ["0.006000"]}
+    assert out["ui"] == {"wiro_task": ["77"], "wiro_cost": ["0.006000"], "wiro_list_price": [False]}
     images, video, audio, text, urls = out["result"]
     assert images.shape == (1, 6, 8, 3)
     assert blocked(video) and blocked(audio)
@@ -184,6 +190,45 @@ def test_run_model_node_image(monkeypatch, fake_session, png_bytes):
     run_call = fake_run_route(wiro.session)
     # samples is required on the model and was left out, so its default is sent.
     assert run_call["json"] == {"quality": "low", "prompt": "a red fox", "samples": 1}
+
+
+@pytest.mark.parametrize(("discount", "charges", "cost", "listed", "reads"), [
+    (60, [None, "0.06"], "0.060000", False, 3),
+    (60, [None], "0.150000", True, 7),  # not booked in time
+    (60, ["0.06"], "0.060000", False, 2),
+    (None, [None], "0.150000", False, 2),  # without a discount nothing waits for the charge
+    ("down", [None], "0.150000", False, 2),
+])
+def test_the_cost_of_a_run_is_what_this_account_paid(monkeypatch, fake_session, discount, charges, cost, listed, reads):
+    catalog.set_for_tests([])  # the discount is the account's own, and the slug is typed as on the model's page
+    asked = []
+
+    def tool(call):
+        asked.append((call["json"], call["headers"]["x-api-key"]))
+        # The first read is for the parameters.
+        if discount == "down" and len(asked) > 1:
+            return requests.ConnectionError("x")
+        return {"result": True, "tool": [{"parameters": [], "discount": discount}]}
+
+    wiro = FakeWiro(fake_session, [], charges=charges)
+    wiro.session.routes = {"Run/wiro/MiniMax-H3-Turbo": {"result": True, "taskid": "77", "socketaccesstoken": "tok"},
+                           **wiro.session.routes, "Tool/Detail": tool}
+    wiro.install(monkeypatch)
+    monkeypatch.setitem(read_charge.__kwdefaults__, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(runner, "_info_cache", {})
+    out = nodes.WiroRunModel().run("wiro/MiniMax-H3-Turbo", "a fox", "{}", wiro_auth=WiroCredentials(KEY))
+    assert out["ui"] == {"wiro_task": ["77"], "wiro_cost": [cost], "wiro_list_price": [listed]} and wiro.polls == reads
+    assert all(call == ({"slugowner": "wiro", "slugproject": "MiniMax-H3-Turbo"}, KEY) for call in asked)
+
+
+@pytest.mark.parametrize("cost_ui", [nodes.cost_ui, category_nodes.cost_ui])
+def test_a_node_that_runs_over_a_list_keeps_its_results(cost_ui):
+    late = read_task({"id": "1", "totalcost": "0.15", "chargedcost": None})  # its charge was not booked in time
+    late.at_list_price = True
+    uis = [cost_ui(late), cost_ui(read_task({"id": "2", "totalcost": "0.15", "chargedcost": "0.06"}))]
+    # How ComfyUI's execution.py joins the runs: by the keys of the first one.
+    joined = {k: [y for x in uis for y in x[k]] for k in uis[0].keys()}
+    assert joined == {"wiro_task": ["1", "2"], "wiro_cost": ["0.150000", "0.060000"], "wiro_list_price": [True, False]}
 
 
 def test_run_model_node_uploads_image_to_detected_field(monkeypatch, fake_session, png_bytes):

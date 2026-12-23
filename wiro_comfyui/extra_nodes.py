@@ -18,6 +18,7 @@ from .client import (
     WiroError,
     WiroInterrupted,
     log,
+    read_charge,
     resolve_credentials,
 )
 from .payload import parse_parameters
@@ -391,10 +392,16 @@ class WiroRunWorkflow:
             step = f" at step {failed.get('nodeId')} ({failed.get('tool')})" if failed else ""
             raise WiroError(f"The workflow run ended as {status}{step}: {reason}")
         result = collect_workflow_outputs(state, nodes)
+        # Any step can have a discount, so the charge is waited for whenever it is not booked yet.
+        state = read_charge(client.workflow_run, state, token, should_stop=runner._interrupted)
         cost = _cost(state)
+        cost_text = _money(cost)
+        at_list_price = state.get("chargedcost") in (None, "") and cost is not None
+        if at_list_price:
+            cost_text += " list price"
         log.info("[Wiro] workflow %s: run done in %d s, %d steps%s", slug, time.monotonic() - start,
-                 len(nodes), _money(cost))
-        runner.send_progress(unique_id, f"{slug}: done{_money(cost)}")
+                 len(nodes), cost_text)
+        runner.send_progress(unique_id, f"{slug}: done{cost_text}")
         summary = result.summary()
         images = runner.result_images(result)
         video_out = runner.result_video(result)
@@ -406,4 +413,5 @@ class WiroRunWorkflow:
             result.llm_text() if result.has_llm_output else "",
             "\n".join(result.urls),
         )
-        return {"ui": _ui(token, cost), "result": outputs}
+        ui = {**_ui(token, cost), "wiro_list_price": [at_list_price]}  # for every run, see nodes.cost_ui
+        return {"ui": ui, "result": outputs}

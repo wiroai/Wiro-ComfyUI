@@ -243,7 +243,7 @@ def outputs_for(kind: str, result) -> tuple:
 
 
 def cost_ui(result) -> dict:
-    ui = {"wiro_task": [result.task_id]}
+    ui = {"wiro_task": [result.task_id], "wiro_list_price": [result.at_list_price]}  # for every run, see nodes.cost_ui
     if result.cost is not None:
         ui["wiro_cost"] = [f"{result.cost:.6f}"]
     return ui

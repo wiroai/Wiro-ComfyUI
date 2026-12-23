@@ -455,3 +455,25 @@ def test_first_option_that_fits_is_billed_when_none_counts_files():
 def test_connecting_an_image_replaces_the_paid_badge():
     node = {**spec("WiroTextToImage", QWEN), "cost": 0.03, "connect": {"model.input_image": LIVE}}
     assert badges([MODELS[QWEN]], [node]) == [["paid $0.03", "$0.05 per run"]]
+
+
+def test_the_badge_after_a_run_names_a_list_price():
+    node = {**spec("WiroTextToImage", QWEN), "cost": 0.03, "listed": True, "connect": {}}
+    assert badges([MODELS[QWEN]], [node]) == [["list price $0.03"] * 2]
+
+
+def test_wan_makes_at_most_four_separate_images():
+    model = catalog.compact_model({
+        "cleanslugowner": "alibaba", "cleanslugproject": "wan-2-7-image", "categories": ["text-to-image"],
+        "dynamicprice": [{"inputs": {}, "price": 0.03, "priceMethod": "per-output-file"}],
+        "parameters": [{"items": [
+            {"id": "prompt", "type": "textarea", "required": True},
+            {"id": "samples", "type": "number", "defaultvalue": "1", "minvalue": "1", "maxvalue": "12"},
+            {"id": "enableSequential", "type": "select", "defaultvalue": "false",
+             "options": [{"value": "false"}, {"value": "true"}]},
+        ]}],
+    })
+    typed = [{"samples": 8}, {"samples": 8, "enableSequential": "false"}, {"samples": 8, "enableSequential": "true"},
+             {"samples": 3}]
+    assert badges([model], [spec("WiroRunModel", model["slug"], typed=settings) for settings in typed]) == [
+        "$0.12 per run", "$0.12 per run", "$0.24 per run", "$0.09 per run"]
