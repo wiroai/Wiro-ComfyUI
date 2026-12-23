@@ -48,9 +48,10 @@ def register() -> None:
         from . import catalog
         from .nodes import FIXED_NODE_MODELS
 
-        tables = price_tables(catalog.models(), catalog.llm_models(), FIXED_NODE_MODELS, catalog.is_current())
-        catalog.refresh_old()  # for the next page load
-        return web.json_response(tables)
+        current = catalog.is_current()
+        tables = price_tables(catalog.models(), catalog.llm_models(), FIXED_NODE_MODELS, current)
+        catalog.refresh_old()  # for the next time the browser asks
+        return web.json_response({**tables, "current": current})
 
     _registered = True
 

@@ -14,12 +14,25 @@ const IMAGE_FIELDS = ["inputImage", "inputImageUrl", "inputImageMultiple", "inpu
 const FILE_SETTINGS = ["parameters", "image_field", "image_2_field", "audio_field", "video_field"];
 const MUTED = 2;
 const BYPASSED = 4;
+// A page can stay open for days and a discount can end on any of them, so the prices are asked for again
+// every hour. While the server has only an old copy of the catalog (current: false), the page asks sooner,
+// each time after twice as long.
+const PRICES_LAST_MS = 3600 * 1000;
+const FIRST_WAIT_MS = 30 * 1000;
 let prices = null;
+let wait = FIRST_WAIT_MS;
+let askAt = 0;
 
 async function loadPrices() {
+  askAt = Date.now() + wait;
+  wait = Math.min(wait * 2, PRICES_LAST_MS);
   try {
     const response = await api.fetchApi("/wiro/prices");
-    if (response.ok) prices = await response.json();
+    if (!response.ok) return;
+    prices = await response.json();
+    if (prices.current === false) return;
+    wait = FIRST_WAIT_MS;
+    askAt = Date.now() + PRICES_LAST_MS;
   } catch (error) {
     console.warn("[Wiro] could not load prices", error);
   }
@@ -266,6 +279,7 @@ function attach(node) {
   const Badge = window.LGraphBadge;
   if (!Badge || !Array.isArray(node.badges)) return;
   node.badges.push(() => {
+    if (Date.now() > askAt) loadPrices().then(() => app.canvas?.setDirty?.(true, true));
     const text = badgeText(node);
     const paid = text.startsWith("paid");
     return new Badge({

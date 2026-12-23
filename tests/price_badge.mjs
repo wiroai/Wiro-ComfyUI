@@ -1,12 +1,14 @@
 // Runs web/wiro_price.js outside ComfyUI, for test_price_badge.py. Reads the price tables and a list of nodes
 // as JSON on stdin and prints each node's badge text. With `cost` and `connect` on a node, it prints the badge
-// after a run that cost that much, and then with those inputs connected too.
+// after a run that cost that much, and then with those inputs connected too. With `later`, a list of minutes and
+// the price tables the server has by then, it prints the first node's badge as it is drawn at that moment and as
+// it is drawn next, and how often the page has asked for prices.
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const { prices, nodes } = JSON.parse(readFileSync(0, "utf8"));
+const { prices, nodes, later } = JSON.parse(readFileSync(0, "utf8"));
 
 // A node as the ComfyUI frontend keeps it. A widget has an input slot of its own, and a connected slot has a
 // link id. `inputs` holds the source node of each connected input: null for one the graph cannot find, such
@@ -37,7 +39,12 @@ try {
 
   const { app } = await load("scripts", "app.js");
   const { api } = await load("scripts", "api.js");
-  api.fetchApi = async () => ({ ok: true, json: async () => prices });
+  let served = prices;
+  let asked = 0;
+  api.fetchApi = async () => {
+    asked += 1;
+    return { ok: true, json: async () => served };
+  };
   globalThis.window = { LGraphBadge: class { constructor(options) { Object.assign(this, options); } } };
   await load("extensions", "wiro", "wiro_price.js");
   await app.extension.setup();
@@ -53,6 +60,21 @@ try {
     Object.assign(node, makeNode({ ...spec, inputs: { ...spec.inputs, ...spec.connect } }), { badges: node.badges });
     return [paid, text()];
   });
+  if (later) {
+    const node = makeNode(nodes[0]);
+    app.extension.nodeCreated(node);
+    const now = Date.now;
+    let ahead = 0;
+    Date.now = () => now() + ahead;
+    badges.length = 0;
+    for (const [minutes, tables] of later) {
+      ahead += minutes * 60_000;
+      served = tables;
+      const drawn = node.badges[0]().text;
+      await new Promise(setImmediate);
+      badges.push([drawn, node.badges[0]().text, asked]);
+    }
+  }
   process.stdout.write(JSON.stringify(badges));
 } finally {
   rmSync(root, { recursive: true });

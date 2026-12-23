@@ -55,13 +55,13 @@ def gpt_image(price: float, image_price: float) -> dict:
     })
 
 
-def badges(models: list, specs: list, discounts: bool = True) -> list:
+def badges(models: list, specs: list, discounts: bool = True, **options) -> list:
     node = shutil.which("node")
     if node is None:
         if os.environ.get("CI"):
             pytest.fail("Node.js is needed to test the price badge")
         pytest.skip("Node.js is not installed")
-    data = {"prices": price_tables(models, [], nodes.FIXED_NODE_MODELS, discounts), "nodes": specs}
+    data = {"prices": price_tables(models, [], nodes.FIXED_NODE_MODELS, discounts), "nodes": specs, **options}
     done = subprocess.run([node, os.path.join(HERE, "price_badge.mjs")], input=json.dumps(data),
                           capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
@@ -352,6 +352,25 @@ def test_badge_takes_the_discount_off():
     assert badges([offer], [three, unsure]) == ["$0.054 per run (60% off)", "from $0.014 (60% off)"]
     # An old copy of the catalog: the discount may have ended, so the list price shows.
     assert badges([offer], [three, unsure], discounts=False) == ["$0.135 per run", "from $0.035"]
+
+
+def test_an_open_page_asks_for_the_prices_again():
+    model = gpt_image(0.025, 0.01)
+    on, over = "$0.01 per output file (60% off)", "$0.025 per output file"
+
+    def served(discount, current: bool = True) -> dict:
+        return {**price_tables([{**model, "discount": discount}], [], {}, current), "current": current}
+
+    later = [
+        (59, served(None)),  # the discount has ended, and the page keeps its prices for an hour
+        (2, served(None)),
+        (61, served(60, current=False)),  # the server's copy is old: list prices, and it fetches a new one
+        (0.4, served(60)),
+        (0.2, served(60)),
+    ]
+    assert badges([{**model, "discount": 60}], [spec("WiroRunModel", GPT)], later=later) == [
+        [on, on, 1], [on, over, 2], [over, over, 3], [over, over, 3], [over, on, 4],
+    ]
 
 
 @pytest.mark.parametrize(("priced", "discount", "expected"), [
